@@ -1,9 +1,10 @@
 package dto
 
-// PeriodRequest selects a month (benefit payout generation).
-type PeriodRequest struct {
-	Year  int32 `json:"year"  validate:"required,min=2000,max=2100"`
-	Month int32 `json:"month" validate:"required,min=1,max=12"`
+// PayoutGenerateRequest generates (or completes) a client's monthly benefit payout batch.
+type PayoutGenerateRequest struct {
+	ClientUUID string `json:"client_uuid" validate:"required,uuid"`
+	Year       int32  `json:"year"        validate:"required,min=2000,max=2100"`
+	Month      int32  `json:"month"       validate:"required,min=1,max=12"`
 }
 
 // InvoiceGenerateRequest generates (or completes) a client's monthly invoice.

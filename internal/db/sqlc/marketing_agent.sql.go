@@ -15,26 +15,35 @@ import (
 const countMarketingAgent = `-- name: CountMarketingAgent :one
 SELECT count(*) FROM marketing_agent t
 WHERE t.deleted_at IS NULL
-  AND ($1::text IS NULL
-       OR t.marketing_agent_name ILIKE '%' || $1 || '%' ESCAPE '\'
-       OR t.marketing_agent_number ILIKE '%' || $1 || '%' ESCAPE '\')
-  AND ($2::bigint IS NULL OR t.leader_agent_id = $2)
+  AND ($1::bigint IS NULL OR t.client_id = $1)
+  AND ($2::text IS NULL
+       OR t.marketing_agent_name ILIKE '%' || $2 || '%' ESCAPE '\'
+       OR t.marketing_agent_number ILIKE '%' || $2 || '%' ESCAPE '\')
+  AND ($3::bigint IS NULL OR t.leader_agent_id = $3)
+  AND ($4::bigint IS NULL OR t.client_id = $4)
 `
 
 type CountMarketingAgentParams struct {
+	ScopeClientID *int64
 	Q             *string
 	LeaderAgentID *int64
+	ClientID      *int64
 }
 
 func (q *Queries) CountMarketingAgent(ctx context.Context, arg CountMarketingAgentParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countMarketingAgent, arg.Q, arg.LeaderAgentID)
+	row := q.db.QueryRow(ctx, countMarketingAgent,
+		arg.ScopeClientID,
+		arg.Q,
+		arg.LeaderAgentID,
+		arg.ClientID,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
 }
 
 const createMarketingAgent = `-- name: CreateMarketingAgent :one
-INSERT INTO marketing_agent (uuid, description, location, marketing_agent_name, npwp, status, address, birthdate, email, handphone, identity_number, telephone, bank, bank_account_name, bank_account_number, bank_branch, agent_level, leader_code, leader_name, leader_agent_id, created_by, updated_by)
+INSERT INTO marketing_agent (uuid, description, location, marketing_agent_name, npwp, status, address, birthdate, email, handphone, identity_number, telephone, bank, bank_account_name, bank_account_number, bank_branch, agent_level, leader_code, leader_name, leader_agent_id, client_id, created_by, updated_by)
 VALUES ($1,
         $2,
         $3,
@@ -56,7 +65,8 @@ VALUES ($1,
         (SELECT s.marketing_agent_name FROM marketing_agent s WHERE s.id = $18),
         $18,
         $19,
-        $19)
+        $20,
+        $20)
 RETURNING uuid
 `
 
@@ -79,6 +89,7 @@ type CreateMarketingAgentParams struct {
 	BankBranch         *string
 	AgentLevel         *string
 	LeaderAgentID      *int64
+	ClientID           *int64
 	Actor              *string
 }
 
@@ -102,6 +113,7 @@ func (q *Queries) CreateMarketingAgent(ctx context.Context, arg CreateMarketingA
 		arg.BankBranch,
 		arg.AgentLevel,
 		arg.LeaderAgentID,
+		arg.ClientID,
 		arg.Actor,
 	)
 	var uuid uuid.UUID
@@ -111,11 +123,18 @@ func (q *Queries) CreateMarketingAgent(ctx context.Context, arg CreateMarketingA
 
 const getMarketingAgentByUUID = `-- name: GetMarketingAgentByUUID :one
 
-SELECT t.id, t.uuid, t.description, t.location, t.marketing_agent_name, t.marketing_agent_number, t.npwp, t.status, t.address, t.birthdate, t.email, t.handphone, t.identity_number, t.telephone, t.bank, t.bank_account_name, t.bank_account_number, t.bank_branch, t.agent_level, t.is_synchronized, t.latest_synchronized_time, t.leader_code, t.leader_name, t.marketing_unique_number, t.synchronize_notes, t.leader_agent_id, r_leader_agent_id.uuid AS leader_agent_uuid, r_leader_agent_id.marketing_agent_name AS leader_agent_name, r_leader_agent_id.marketing_agent_number AS leader_agent_number, t.created_at, t.updated_at
+SELECT t.id, t.uuid, t.description, t.location, t.marketing_agent_name, t.marketing_agent_number, t.npwp, t.status, t.address, t.birthdate, t.email, t.handphone, t.identity_number, t.telephone, t.bank, t.bank_account_name, t.bank_account_number, t.bank_branch, t.agent_level, t.is_synchronized, t.latest_synchronized_time, t.leader_code, t.leader_name, t.marketing_unique_number, t.synchronize_notes, t.leader_agent_id, t.client_id, r_leader_agent_id.uuid AS leader_agent_uuid, r_leader_agent_id.marketing_agent_name AS leader_agent_name, r_leader_agent_id.marketing_agent_number AS leader_agent_number, r_client_id.uuid AS client_uuid, r_client_id.client_name AS client_name, r_client_id.client_code AS client_code, t.created_at, t.updated_at
 FROM marketing_agent t
 LEFT JOIN marketing_agent r_leader_agent_id ON r_leader_agent_id.id = t.leader_agent_id
+LEFT JOIN client r_client_id ON r_client_id.id = t.client_id
 WHERE t.uuid = $1 AND t.deleted_at IS NULL
+  AND ($2::bigint IS NULL OR t.client_id = $2)
 `
+
+type GetMarketingAgentByUUIDParams struct {
+	Uuid          uuid.UUID
+	ScopeClientID *int64
+}
 
 type GetMarketingAgentByUUIDRow struct {
 	ID                     int64
@@ -144,16 +163,20 @@ type GetMarketingAgentByUUIDRow struct {
 	MarketingUniqueNumber  *string
 	SynchronizeNotes       *string
 	LeaderAgentID          *int64
+	ClientID               *int64
 	LeaderAgentUuid        *uuid.UUID
 	LeaderAgentName        *string
 	LeaderAgentNumber      *string
+	ClientUuid             *uuid.UUID
+	ClientName             *string
+	ClientCode             *string
 	CreatedAt              time.Time
 	UpdatedAt              time.Time
 }
 
 // Code generated by cmd/scaffold; DO NOT EDIT.
-func (q *Queries) GetMarketingAgentByUUID(ctx context.Context, argUuid uuid.UUID) (GetMarketingAgentByUUIDRow, error) {
-	row := q.db.QueryRow(ctx, getMarketingAgentByUUID, argUuid)
+func (q *Queries) GetMarketingAgentByUUID(ctx context.Context, arg GetMarketingAgentByUUIDParams) (GetMarketingAgentByUUIDRow, error) {
+	row := q.db.QueryRow(ctx, getMarketingAgentByUUID, arg.Uuid, arg.ScopeClientID)
 	var i GetMarketingAgentByUUIDRow
 	err := row.Scan(
 		&i.ID,
@@ -182,9 +205,13 @@ func (q *Queries) GetMarketingAgentByUUID(ctx context.Context, argUuid uuid.UUID
 		&i.MarketingUniqueNumber,
 		&i.SynchronizeNotes,
 		&i.LeaderAgentID,
+		&i.ClientID,
 		&i.LeaderAgentUuid,
 		&i.LeaderAgentName,
 		&i.LeaderAgentNumber,
+		&i.ClientUuid,
+		&i.ClientName,
+		&i.ClientCode,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -192,28 +219,33 @@ func (q *Queries) GetMarketingAgentByUUID(ctx context.Context, argUuid uuid.UUID
 }
 
 const listMarketingAgent = `-- name: ListMarketingAgent :many
-SELECT t.id, t.uuid, t.description, t.location, t.marketing_agent_name, t.marketing_agent_number, t.npwp, t.status, t.address, t.birthdate, t.email, t.handphone, t.identity_number, t.telephone, t.bank, t.bank_account_name, t.bank_account_number, t.bank_branch, t.agent_level, t.is_synchronized, t.latest_synchronized_time, t.leader_code, t.leader_name, t.marketing_unique_number, t.synchronize_notes, t.leader_agent_id, r_leader_agent_id.uuid AS leader_agent_uuid, r_leader_agent_id.marketing_agent_name AS leader_agent_name, r_leader_agent_id.marketing_agent_number AS leader_agent_number, t.created_at, t.updated_at
+SELECT t.id, t.uuid, t.description, t.location, t.marketing_agent_name, t.marketing_agent_number, t.npwp, t.status, t.address, t.birthdate, t.email, t.handphone, t.identity_number, t.telephone, t.bank, t.bank_account_name, t.bank_account_number, t.bank_branch, t.agent_level, t.is_synchronized, t.latest_synchronized_time, t.leader_code, t.leader_name, t.marketing_unique_number, t.synchronize_notes, t.leader_agent_id, t.client_id, r_leader_agent_id.uuid AS leader_agent_uuid, r_leader_agent_id.marketing_agent_name AS leader_agent_name, r_leader_agent_id.marketing_agent_number AS leader_agent_number, r_client_id.uuid AS client_uuid, r_client_id.client_name AS client_name, r_client_id.client_code AS client_code, t.created_at, t.updated_at
 FROM marketing_agent t
 LEFT JOIN marketing_agent r_leader_agent_id ON r_leader_agent_id.id = t.leader_agent_id
+LEFT JOIN client r_client_id ON r_client_id.id = t.client_id
 WHERE t.deleted_at IS NULL
-  AND ($1::text IS NULL
-       OR t.marketing_agent_name ILIKE '%' || $1 || '%' ESCAPE '\'
-       OR t.marketing_agent_number ILIKE '%' || $1 || '%' ESCAPE '\')
-  AND ($2::bigint IS NULL OR t.leader_agent_id = $2)
+  AND ($1::bigint IS NULL OR t.client_id = $1)
+  AND ($2::text IS NULL
+       OR t.marketing_agent_name ILIKE '%' || $2 || '%' ESCAPE '\'
+       OR t.marketing_agent_number ILIKE '%' || $2 || '%' ESCAPE '\')
+  AND ($3::bigint IS NULL OR t.leader_agent_id = $3)
+  AND ($4::bigint IS NULL OR t.client_id = $4)
 ORDER BY
-  CASE WHEN $3::text = 'marketing_agent_number' THEN t.marketing_agent_number END ASC,
-  CASE WHEN $3::text = '-marketing_agent_number' THEN t.marketing_agent_number END DESC,
-  CASE WHEN $3::text = 'marketing_agent_name' THEN t.marketing_agent_name END ASC,
-  CASE WHEN $3::text = '-marketing_agent_name' THEN t.marketing_agent_name END DESC,
-  CASE WHEN $3::text = 'created_at' THEN t.created_at END ASC,
-  CASE WHEN $3::text = '-created_at' THEN t.created_at END DESC,
+  CASE WHEN $5::text = 'marketing_agent_number' THEN t.marketing_agent_number END ASC,
+  CASE WHEN $5::text = '-marketing_agent_number' THEN t.marketing_agent_number END DESC,
+  CASE WHEN $5::text = 'marketing_agent_name' THEN t.marketing_agent_name END ASC,
+  CASE WHEN $5::text = '-marketing_agent_name' THEN t.marketing_agent_name END DESC,
+  CASE WHEN $5::text = 'created_at' THEN t.created_at END ASC,
+  CASE WHEN $5::text = '-created_at' THEN t.created_at END DESC,
   t.id DESC
-LIMIT $5 OFFSET $4
+LIMIT $7 OFFSET $6
 `
 
 type ListMarketingAgentParams struct {
+	ScopeClientID *int64
 	Q             *string
 	LeaderAgentID *int64
+	ClientID      *int64
 	Sort          string
 	Offset        int32
 	Limit         int32
@@ -246,17 +278,23 @@ type ListMarketingAgentRow struct {
 	MarketingUniqueNumber  *string
 	SynchronizeNotes       *string
 	LeaderAgentID          *int64
+	ClientID               *int64
 	LeaderAgentUuid        *uuid.UUID
 	LeaderAgentName        *string
 	LeaderAgentNumber      *string
+	ClientUuid             *uuid.UUID
+	ClientName             *string
+	ClientCode             *string
 	CreatedAt              time.Time
 	UpdatedAt              time.Time
 }
 
 func (q *Queries) ListMarketingAgent(ctx context.Context, arg ListMarketingAgentParams) ([]ListMarketingAgentRow, error) {
 	rows, err := q.db.Query(ctx, listMarketingAgent,
+		arg.ScopeClientID,
 		arg.Q,
 		arg.LeaderAgentID,
+		arg.ClientID,
 		arg.Sort,
 		arg.Offset,
 		arg.Limit,
@@ -295,9 +333,13 @@ func (q *Queries) ListMarketingAgent(ctx context.Context, arg ListMarketingAgent
 			&i.MarketingUniqueNumber,
 			&i.SynchronizeNotes,
 			&i.LeaderAgentID,
+			&i.ClientID,
 			&i.LeaderAgentUuid,
 			&i.LeaderAgentName,
 			&i.LeaderAgentNumber,
+			&i.ClientUuid,
+			&i.ClientName,
+			&i.ClientCode,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -352,8 +394,9 @@ SET description = $1,
     leader_code = (SELECT s.marketing_agent_number FROM marketing_agent s WHERE s.id = $17),
     leader_name = (SELECT s.marketing_agent_name FROM marketing_agent s WHERE s.id = $17),
     leader_agent_id = $17,
-    updated_by = $18
-WHERE t.uuid = $19 AND t.updated_at = $20 AND t.deleted_at IS NULL
+    client_id = $18,
+    updated_by = $19
+WHERE t.uuid = $20 AND t.updated_at = $21 AND t.deleted_at IS NULL
 `
 
 type UpdateMarketingAgentParams struct {
@@ -374,6 +417,7 @@ type UpdateMarketingAgentParams struct {
 	BankBranch         *string
 	AgentLevel         *string
 	LeaderAgentID      *int64
+	ClientID           *int64
 	Actor              *string
 	Uuid               uuid.UUID
 	ExpectedUpdatedAt  time.Time
@@ -398,6 +442,7 @@ func (q *Queries) UpdateMarketingAgent(ctx context.Context, arg UpdateMarketingA
 		arg.BankBranch,
 		arg.AgentLevel,
 		arg.LeaderAgentID,
+		arg.ClientID,
 		arg.Actor,
 		arg.Uuid,
 		arg.ExpectedUpdatedAt,

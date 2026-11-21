@@ -115,3 +115,24 @@ func (q *Queries) RevokeUserRefreshTokens(ctx context.Context, userID int64) err
 	_, err := q.db.Exec(ctx, revokeUserRefreshTokens, userID)
 	return err
 }
+
+const sessionActive = `-- name: SessionActive :one
+SELECT EXISTS (SELECT 1 FROM auth_refresh_token
+               WHERE family_id = $1 AND user_id = $2
+                 AND revoked_at IS NULL AND expires_at > now())
+`
+
+type SessionActiveParams struct {
+	FamilyID uuid.UUID
+	UserID   int64
+}
+
+// An access token belongs to a session (token family); it stays valid only
+// while the family still has an unrevoked, unexpired refresh token, so
+// logout, logout-all, password change/reset and reuse detection end it at once.
+func (q *Queries) SessionActive(ctx context.Context, arg SessionActiveParams) (bool, error) {
+	row := q.db.QueryRow(ctx, sessionActive, arg.FamilyID, arg.UserID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}

@@ -44,6 +44,7 @@ type ActivityLog struct {
 	Username       *string
 	CreatedAt      time.Time
 	Source         *string
+	ClientUuid     *uuid.UUID
 }
 
 type AgentFeeTransaction struct {
@@ -157,6 +158,7 @@ type AuditOutbox struct {
 	RoleCode       *string
 	Username       *string
 	Source         string
+	ClientUuid     *uuid.UUID
 }
 
 type AuthRefreshToken struct {
@@ -243,6 +245,7 @@ type BenefitPayoutBatch struct {
 	UpdatedBy              *string
 	DeletedAt              *time.Time
 	DeletedBy              *string
+	ClientID               *int64
 }
 
 type Bond struct {
@@ -878,6 +881,7 @@ type CryptoTradePlan struct {
 	UpdatedBy          *string
 	DeletedAt          *time.Time
 	DeletedBy          *string
+	ClientID           *int64
 }
 
 type Dependant struct {
@@ -1340,6 +1344,7 @@ type Investor struct {
 	UpdatedBy                      *string
 	DeletedAt                      *time.Time
 	DeletedBy                      *string
+	ClientID                       *int64
 }
 
 type InvestorCategory struct {
@@ -1506,6 +1511,7 @@ type MarketingAgent struct {
 	UpdatedBy              *string
 	DeletedAt              *time.Time
 	DeletedBy              *string
+	ClientID               *int64
 }
 
 type MarketingAgentDataHistory struct {
@@ -1966,6 +1972,7 @@ type Placement struct {
 	UpdatedBy           *string
 	DeletedAt           *time.Time
 	DeletedBy           *string
+	ClientID            *int64
 }
 
 type PlacementDetail struct {
@@ -2192,6 +2199,7 @@ type PropertyAsset struct {
 	UpdatedBy            *string
 	DeletedAt            *time.Time
 	DeletedBy            *string
+	ClientID             *int64
 }
 
 type PropertyAssetType struct {

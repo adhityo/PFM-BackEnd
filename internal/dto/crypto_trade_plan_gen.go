@@ -18,6 +18,7 @@ type CryptoTradePlanRequest struct {
 	Status             string `json:"status" validate:"omitempty,max=255,safe_text"`
 	CryptoExchangeUUID string `json:"crypto_exchange_uuid" validate:"required,uuid"`
 	CryptoUUID         string `json:"crypto_uuid" validate:"required,uuid"`
+	ClientUUID         string `json:"client_uuid" validate:"required,uuid"`
 }
 
 // Normalize trims string input.
@@ -27,6 +28,7 @@ func (r *CryptoTradePlanRequest) Normalize() {
 	r.Status = strings.TrimSpace(r.Status)
 	r.CryptoExchangeUUID = strings.TrimSpace(r.CryptoExchangeUUID)
 	r.CryptoUUID = strings.TrimSpace(r.CryptoUUID)
+	r.ClientUUID = strings.TrimSpace(r.ClientUUID)
 }
 
 // CryptoTradePlanResponse is the public representation of crypto_trade_plan.
@@ -41,6 +43,9 @@ type CryptoTradePlanResponse struct {
 	CryptoUUID         *uuid.UUID `json:"crypto_uuid"`
 	CryptoName         *string    `json:"crypto_name"`
 	CryptoCode         *string    `json:"crypto_code"`
+	ClientUUID         *uuid.UUID `json:"client_uuid"`
+	ClientName         *string    `json:"client_name"`
+	ClientCode         *string    `json:"client_code"`
 	CreatedAt          time.Time  `json:"created_at"`
 	UpdatedAt          time.Time  `json:"updated_at"`
 }
@@ -58,6 +63,9 @@ func CryptoTradePlanFromRow(r sqlc.GetCryptoTradePlanByUUIDRow) CryptoTradePlanR
 		CryptoUUID:         r.CryptoUuid,
 		CryptoName:         r.CryptoName,
 		CryptoCode:         r.CryptoCode,
+		ClientUUID:         r.ClientUuid,
+		ClientName:         r.ClientName,
+		ClientCode:         r.ClientCode,
 		CreatedAt:          r.CreatedAt,
 		UpdatedAt:          r.UpdatedAt,
 	}

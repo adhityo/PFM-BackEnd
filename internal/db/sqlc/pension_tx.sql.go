@@ -189,14 +189,15 @@ func (q *Queries) FindActiveInvoice(ctx context.Context, arg FindActiveInvoicePa
 
 const findActivePayoutBatch = `-- name: FindActivePayoutBatch :one
 SELECT id, uuid, payout_batch_status FROM benefit_payout_batch
-WHERE year = $1 AND month = $2 AND deleted_at IS NULL
+WHERE client_id = $1 AND year = $2 AND month = $3 AND deleted_at IS NULL
   AND COALESCE(payout_batch_status, 0) <> 3
 FOR UPDATE
 `
 
 type FindActivePayoutBatchParams struct {
-	Year  *int32
-	Month *int32
+	ClientID *int64
+	Year     *int32
+	Month    *int32
 }
 
 type FindActivePayoutBatchRow struct {
@@ -206,7 +207,7 @@ type FindActivePayoutBatchRow struct {
 }
 
 func (q *Queries) FindActivePayoutBatch(ctx context.Context, arg FindActivePayoutBatchParams) (FindActivePayoutBatchRow, error) {
-	row := q.db.QueryRow(ctx, findActivePayoutBatch, arg.Year, arg.Month)
+	row := q.db.QueryRow(ctx, findActivePayoutBatch, arg.ClientID, arg.Year, arg.Month)
 	var i FindActivePayoutBatchRow
 	err := row.Scan(&i.ID, &i.Uuid, &i.PayoutBatchStatus)
 	return i, err
@@ -254,15 +255,20 @@ func (q *Queries) GetMemberClientID(ctx context.Context, id int64) (*int64, erro
 	return client_id, err
 }
 
-const getPayoutBatchStatus = `-- name: GetPayoutBatchStatus :one
-SELECT payout_batch_status FROM benefit_payout_batch WHERE id = $1 AND deleted_at IS NULL
+const getPayoutBatchState = `-- name: GetPayoutBatchState :one
+SELECT payout_batch_status, client_id FROM benefit_payout_batch WHERE id = $1 AND deleted_at IS NULL
 `
 
-func (q *Queries) GetPayoutBatchStatus(ctx context.Context, id int64) (*int16, error) {
-	row := q.db.QueryRow(ctx, getPayoutBatchStatus, id)
-	var payout_batch_status *int16
-	err := row.Scan(&payout_batch_status)
-	return payout_batch_status, err
+type GetPayoutBatchStateRow struct {
+	PayoutBatchStatus *int16
+	ClientID          *int64
+}
+
+func (q *Queries) GetPayoutBatchState(ctx context.Context, id int64) (GetPayoutBatchStateRow, error) {
+	row := q.db.QueryRow(ctx, getPayoutBatchState, id)
+	var i GetPayoutBatchStateRow
+	err := row.Scan(&i.PayoutBatchStatus, &i.ClientID)
+	return i, err
 }
 
 const getPayoutMemberID = `-- name: GetPayoutMemberID :one
@@ -400,21 +406,23 @@ func (q *Queries) InsertMemberPortfolioHistory(ctx context.Context, arg InsertMe
 }
 
 const insertPayoutBatch = `-- name: InsertPayoutBatch :one
-INSERT INTO benefit_payout_batch (uuid, year, month, payout_batch_status, created_by, updated_by)
-VALUES ($1, $2, $3, 0, $4, $4)
+INSERT INTO benefit_payout_batch (uuid, client_id, year, month, payout_batch_status, created_by, updated_by)
+VALUES ($1, $2, $3, $4, 0, $5, $5)
 RETURNING id
 `
 
 type InsertPayoutBatchParams struct {
-	Uuid  uuid.UUID
-	Year  *int32
-	Month *int32
-	Actor *string
+	Uuid     uuid.UUID
+	ClientID *int64
+	Year     *int32
+	Month    *int32
+	Actor    *string
 }
 
 func (q *Queries) InsertPayoutBatch(ctx context.Context, arg InsertPayoutBatchParams) (int64, error) {
 	row := q.db.QueryRow(ctx, insertPayoutBatch,
 		arg.Uuid,
+		arg.ClientID,
 		arg.Year,
 		arg.Month,
 		arg.Actor,
@@ -433,11 +441,11 @@ SELECT gen_random_uuid(), $1, r.member_id, r.dependant_id, $2, $3,
 FROM (
     SELECT m.id AS member_id, NULL::bigint AS dependant_id, m.pension_benefit_value AS amount, m.payment_method
     FROM member m
-    WHERE m.deleted_at IS NULL AND m.status = 2 AND COALESCE(m.pension_benefit_value, 0) > 0
-      AND (m.retired_date IS NULL OR m.retired_date <= $5::date)
+    WHERE m.deleted_at IS NULL AND m.client_id = $5 AND m.status = 2 AND COALESCE(m.pension_benefit_value, 0) > 0
+      AND (m.retired_date IS NULL OR m.retired_date <= $6::date)
     UNION ALL
     SELECT d.member_id, d.id, d.pension_benefit_value, m.payment_method
-    FROM dependant d JOIN member m ON m.id = d.member_id AND m.deleted_at IS NULL
+    FROM dependant d JOIN member m ON m.id = d.member_id AND m.deleted_at IS NULL AND m.client_id = $5
     WHERE d.deleted_at IS NULL AND COALESCE(d.pension_benefit_value, 0) > 0
 ) r
 WHERE NOT EXISTS (SELECT 1 FROM member_benefit_payout p
@@ -450,16 +458,18 @@ type InsertPayoutLinesParams struct {
 	Month     *int32
 	Year      *int32
 	Actor     string
+	ClientID  *int64
 	PeriodEnd time.Time
 }
 
-// Retired members (status 2) and dependants with a monthly benefit.
+// Retired members (status 2) and dependants with a monthly benefit, of the batch's client.
 func (q *Queries) InsertPayoutLines(ctx context.Context, arg InsertPayoutLinesParams) (int64, error) {
 	result, err := q.db.Exec(ctx, insertPayoutLines,
 		arg.BatchID,
 		arg.Month,
 		arg.Year,
 		arg.Actor,
+		arg.ClientID,
 		arg.PeriodEnd,
 	)
 	if err != nil {
@@ -568,7 +578,7 @@ func (q *Queries) LockMemberTransaction(ctx context.Context, argUuid uuid.UUID) 
 }
 
 const lockPayoutBatch = `-- name: LockPayoutBatch :one
-SELECT id, uuid, payout_batch_status, total_beneficiaries, created_by, updated_at
+SELECT id, uuid, payout_batch_status, total_beneficiaries, created_by, updated_by, updated_at
 FROM benefit_payout_batch WHERE uuid = $1 AND deleted_at IS NULL FOR UPDATE
 `
 
@@ -578,6 +588,7 @@ type LockPayoutBatchRow struct {
 	PayoutBatchStatus  *int16
 	TotalBeneficiaries *int32
 	CreatedBy          *string
+	UpdatedBy          *string
 	UpdatedAt          time.Time
 }
 
@@ -590,6 +601,7 @@ func (q *Queries) LockPayoutBatch(ctx context.Context, argUuid uuid.UUID) (LockP
 		&i.PayoutBatchStatus,
 		&i.TotalBeneficiaries,
 		&i.CreatedBy,
+		&i.UpdatedBy,
 		&i.UpdatedAt,
 	)
 	return i, err
@@ -703,6 +715,25 @@ func (q *Queries) PayPremium(ctx context.Context, arg PayPremiumParams) error {
 		arg.ID,
 	)
 	return err
+}
+
+const payoutLinesTouchedBy = `-- name: PayoutLinesTouchedBy :one
+SELECT EXISTS (SELECT 1 FROM member_benefit_payout
+               WHERE benefit_payout_batch_id = $1 AND deleted_at IS NULL
+                 AND (created_by = $2::text OR updated_by = $2::text))
+`
+
+type PayoutLinesTouchedByParams struct {
+	BatchID *int64
+	Actor   string
+}
+
+// Maker-checker: whoever created or last edited a line of the batch is a maker too.
+func (q *Queries) PayoutLinesTouchedBy(ctx context.Context, arg PayoutLinesTouchedByParams) (bool, error) {
+	row := q.db.QueryRow(ctx, payoutLinesTouchedBy, arg.BatchID, arg.Actor)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const refreshInvoiceTotals = `-- name: RefreshInvoiceTotals :one

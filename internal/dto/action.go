@@ -87,6 +87,7 @@ type ActivityLogResponse struct {
 	IPAddress      *string    `json:"ip_address"`
 	Route          *string    `json:"route"`
 	RequestID      *string    `json:"request_id"`
+	ClientUUID     *uuid.UUID `json:"client_uuid"`
 }
 
 func ActivityLogFromModel(a model.ActivityLog) ActivityLogResponse {
@@ -97,5 +98,5 @@ func ActivityLogFromModel(a model.ActivityLog) ActivityLogResponse {
 	}
 	return ActivityLogResponse{UUID: a.UUID, LogTime: a.LogTime, LogAction: a.LogAction, LogTitle: a.LogTitle,
 		LogDescription: a.LogDescription, Username: a.Username, RoleCode: a.RoleCode, IPAddress: ip,
-		Route: a.ActionQuery, RequestID: a.LogSessionCode}
+		Route: a.ActionQuery, RequestID: a.LogSessionCode, ClientUUID: a.ClientUUID}
 }

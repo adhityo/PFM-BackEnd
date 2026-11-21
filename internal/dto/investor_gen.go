@@ -36,6 +36,7 @@ type InvestorRequest struct {
 	CorrespondingAddressPostalCode string `json:"corresponding_address_postal_code" validate:"omitempty,max=255,code"`
 	IdentityNumber                 string `json:"identity_number" validate:"omitempty,max=255,safe_text"`
 	MarketingAgentCode             string `json:"marketing_agent_code" validate:"omitempty,max=255,code"`
+	ClientUUID                     string `json:"client_uuid" validate:"required,uuid"`
 }
 
 // Normalize trims string input.
@@ -62,6 +63,7 @@ func (r *InvestorRequest) Normalize() {
 	r.CorrespondingAddressPostalCode = strings.TrimSpace(r.CorrespondingAddressPostalCode)
 	r.IdentityNumber = strings.TrimSpace(r.IdentityNumber)
 	r.MarketingAgentCode = strings.TrimSpace(r.MarketingAgentCode)
+	r.ClientUUID = strings.TrimSpace(r.ClientUUID)
 }
 
 // InvestorResponse is the public representation of investor.
@@ -103,6 +105,9 @@ type InvestorResponse struct {
 	InvestorUniqueNumber           *string    `json:"investor_unique_number"`
 	IsSynchronized                 bool       `json:"is_synchronized"`
 	SynchronizeNotes               *string    `json:"synchronize_notes"`
+	ClientUUID                     *uuid.UUID `json:"client_uuid"`
+	ClientName                     *string    `json:"client_name"`
+	ClientCode                     *string    `json:"client_code"`
 	CreatedAt                      time.Time  `json:"created_at"`
 	UpdatedAt                      time.Time  `json:"updated_at"`
 }
@@ -147,6 +152,9 @@ func InvestorFromRow(r sqlc.GetInvestorByUUIDRow) InvestorResponse {
 		InvestorUniqueNumber:           r.InvestorUniqueNumber,
 		IsSynchronized:                 r.IsSynchronized,
 		SynchronizeNotes:               r.SynchronizeNotes,
+		ClientUUID:                     r.ClientUuid,
+		ClientName:                     r.ClientName,
+		ClientCode:                     r.ClientCode,
 		CreatedAt:                      r.CreatedAt,
 		UpdatedAt:                      r.UpdatedAt,
 	}

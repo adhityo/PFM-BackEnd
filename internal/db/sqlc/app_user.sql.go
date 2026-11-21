@@ -357,6 +357,7 @@ const getUserForPasswordReset = `-- name: GetUserForPasswordReset :one
 SELECT id, uuid, username, email, first_name, activation_key_issued_at
 FROM app_user
 WHERE lower(email) = lower($1::text) AND deleted_at IS NULL AND status = 1
+  AND (locked_until IS NULL OR locked_until < '9999-01-01')
 ORDER BY id
 LIMIT 1
 `
@@ -370,7 +371,8 @@ type GetUserForPasswordResetRow struct {
 	ActivationKeyIssuedAt *time.Time
 }
 
-// Self-service reset (forgot password): active, non-deleted accounts only.
+// Self-service reset (forgot password): active, non-deleted accounts that are
+// not administratively locked.
 func (q *Queries) GetUserForPasswordReset(ctx context.Context, email string) (GetUserForPasswordResetRow, error) {
 	row := q.db.QueryRow(ctx, getUserForPasswordReset, email)
 	var i GetUserForPasswordResetRow
@@ -546,7 +548,8 @@ const resetUserCredential = `-- name: ResetUserCredential :one
 UPDATE app_user
 SET password_hash = NULL, activation_key_hash = $1,
     activation_key_expires_at = $2, activation_key_issued_at = now(), password_changed = FALSE,
-    failed_login_count = 0, locked_until = NULL, updated_by = $3
+    failed_login_count = 0, locked_until = CASE WHEN locked_until >= '9999-01-01' THEN locked_until END,
+    updated_by = $3
 WHERE uuid = $4 AND updated_at = $5 AND deleted_at IS NULL
 RETURNING id, updated_at
 `
@@ -564,6 +567,7 @@ type ResetUserCredentialRow struct {
 	UpdatedAt time.Time
 }
 
+// Like SetUserPassword, keeps an administrative lock: only /unlock lifts it.
 func (q *Queries) ResetUserCredential(ctx context.Context, arg ResetUserCredentialParams) (ResetUserCredentialRow, error) {
 	row := q.db.QueryRow(ctx, resetUserCredential,
 		arg.ActivationKeyHash,
@@ -631,7 +635,8 @@ const setUserPassword = `-- name: SetUserPassword :exec
 UPDATE app_user
 SET password_hash = $1, activation_key_hash = NULL, activation_key_expires_at = NULL,
     activation_key_issued_at = NULL,
-    password_changed = TRUE, last_password_change = now(), failed_login_count = 0, locked_until = NULL,
+    password_changed = TRUE, last_password_change = now(), failed_login_count = 0,
+    locked_until = CASE WHEN locked_until >= '9999-01-01' THEN locked_until END,
     updated_by = $2
 WHERE id = $3 AND deleted_at IS NULL
 `
@@ -642,6 +647,8 @@ type SetUserPasswordParams struct {
 	ID           int64
 }
 
+// Clears a lockout from failed logins, but never an administrative lock
+// (locked_until 9999-12-31, see service.lockForever): only /unlock lifts it.
 func (q *Queries) SetUserPassword(ctx context.Context, arg SetUserPasswordParams) error {
 	_, err := q.db.Exec(ctx, setUserPassword, arg.PasswordHash, arg.Actor, arg.ID)
 	return err

@@ -13,7 +13,7 @@ import (
 )
 
 const claimAuditOutbox = `-- name: ClaimAuditOutbox :many
-SELECT id, uuid, action_query, ip_address, log_action, log_description, log_session_code, log_time, log_title, role_code, username, source FROM audit_outbox ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED
+SELECT id, uuid, action_query, ip_address, log_action, log_description, log_session_code, log_time, log_title, role_code, username, source, client_uuid FROM audit_outbox ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED
 `
 
 // Oldest events first; SKIP LOCKED lets several shippers run safely.
@@ -39,6 +39,7 @@ func (q *Queries) ClaimAuditOutbox(ctx context.Context, batch int32) ([]AuditOut
 			&i.RoleCode,
 			&i.Username,
 			&i.Source,
+			&i.ClientUuid,
 		); err != nil {
 			return nil, err
 		}
@@ -62,10 +63,10 @@ func (q *Queries) DeleteAuditOutbox(ctx context.Context, ids []int64) error {
 const insertAuditOutbox = `-- name: InsertAuditOutbox :exec
 
 INSERT INTO audit_outbox (uuid, action_query, ip_address, log_action, log_description, log_session_code,
-                          log_title, role_code, username, source)
+                          log_title, role_code, username, source, client_uuid)
 VALUES ($1, $2, $3, $4,
         $5, $6, $7,
-        $8, $9, $10)
+        $8, $9, $10, $11)
 `
 
 type InsertAuditOutboxParams struct {
@@ -79,6 +80,7 @@ type InsertAuditOutboxParams struct {
 	RoleCode       *string
 	Username       *string
 	Source         string
+	ClientUuid     *uuid.UUID
 }
 
 // Audit outbox, present in pfm_core, pfm_security and pfm_document (migrations/outbox).
@@ -94,6 +96,7 @@ func (q *Queries) InsertAuditOutbox(ctx context.Context, arg InsertAuditOutboxPa
 		arg.RoleCode,
 		arg.Username,
 		arg.Source,
+		arg.ClientUuid,
 	)
 	return err
 }

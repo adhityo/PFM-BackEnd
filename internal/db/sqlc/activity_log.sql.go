@@ -19,13 +19,15 @@ WHERE ($1::text IS NULL OR username = $1)
   AND ($2::text IS NULL OR log_action = $2)
   AND ($3::timestamptz IS NULL OR log_time >= $3)
   AND ($4::timestamptz IS NULL OR log_time < $4)
+  AND ($5::uuid IS NULL OR client_uuid = $5)
 `
 
 type CountActivityLogsParams struct {
-	Username  *string
-	LogAction *string
-	From      *time.Time
-	To        *time.Time
+	Username        *string
+	LogAction       *string
+	From            *time.Time
+	To              *time.Time
+	ScopeClientUuid *uuid.UUID
 }
 
 func (q *Queries) CountActivityLogs(ctx context.Context, arg CountActivityLogsParams) (int64, error) {
@@ -34,6 +36,7 @@ func (q *Queries) CountActivityLogs(ctx context.Context, arg CountActivityLogsPa
 		arg.LogAction,
 		arg.From,
 		arg.To,
+		arg.ScopeClientUuid,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -41,11 +44,18 @@ func (q *Queries) CountActivityLogs(ctx context.Context, arg CountActivityLogsPa
 }
 
 const getActivityLogByUUID = `-- name: GetActivityLogByUUID :one
-SELECT id, uuid, action_query, ip_address, log_action, log_description, log_session_code, log_time, log_title, role_code, username, created_at, source FROM activity_log WHERE uuid = $1
+SELECT id, uuid, action_query, ip_address, log_action, log_description, log_session_code, log_time, log_title, role_code, username, created_at, source, client_uuid FROM activity_log WHERE uuid = $1
+  AND ($2::uuid IS NULL OR client_uuid = $2)
 `
 
-func (q *Queries) GetActivityLogByUUID(ctx context.Context, argUuid uuid.UUID) (ActivityLog, error) {
-	row := q.db.QueryRow(ctx, getActivityLogByUUID, argUuid)
+type GetActivityLogByUUIDParams struct {
+	Uuid            uuid.UUID
+	ScopeClientUuid *uuid.UUID
+}
+
+// Users bound to a client see only events of their client's users.
+func (q *Queries) GetActivityLogByUUID(ctx context.Context, arg GetActivityLogByUUIDParams) (ActivityLog, error) {
+	row := q.db.QueryRow(ctx, getActivityLogByUUID, arg.Uuid, arg.ScopeClientUuid)
 	var i ActivityLog
 	err := row.Scan(
 		&i.ID,
@@ -61,30 +71,33 @@ func (q *Queries) GetActivityLogByUUID(ctx context.Context, argUuid uuid.UUID) (
 		&i.Username,
 		&i.CreatedAt,
 		&i.Source,
+		&i.ClientUuid,
 	)
 	return i, err
 }
 
 const listActivityLogs = `-- name: ListActivityLogs :many
-SELECT id, uuid, action_query, ip_address, log_action, log_description, log_session_code, log_time, log_title, role_code, username, created_at, source FROM activity_log
+SELECT id, uuid, action_query, ip_address, log_action, log_description, log_session_code, log_time, log_title, role_code, username, created_at, source, client_uuid FROM activity_log
 WHERE ($1::text IS NULL OR username = $1)
   AND ($2::text IS NULL OR log_action = $2)
   AND ($3::timestamptz IS NULL OR log_time >= $3)
   AND ($4::timestamptz IS NULL OR log_time < $4)
+  AND ($5::uuid IS NULL OR client_uuid = $5)
 ORDER BY
-  CASE WHEN $5::text = 'log_time' THEN log_time END ASC,
+  CASE WHEN $6::text = 'log_time' THEN log_time END ASC,
   log_time DESC, id DESC
-LIMIT $7 OFFSET $6
+LIMIT $8 OFFSET $7
 `
 
 type ListActivityLogsParams struct {
-	Username  *string
-	LogAction *string
-	From      *time.Time
-	To        *time.Time
-	Sort      string
-	Offset    int32
-	Limit     int32
+	Username        *string
+	LogAction       *string
+	From            *time.Time
+	To              *time.Time
+	ScopeClientUuid *uuid.UUID
+	Sort            string
+	Offset          int32
+	Limit           int32
 }
 
 func (q *Queries) ListActivityLogs(ctx context.Context, arg ListActivityLogsParams) ([]ActivityLog, error) {
@@ -93,6 +106,7 @@ func (q *Queries) ListActivityLogs(ctx context.Context, arg ListActivityLogsPara
 		arg.LogAction,
 		arg.From,
 		arg.To,
+		arg.ScopeClientUuid,
 		arg.Sort,
 		arg.Offset,
 		arg.Limit,
@@ -118,6 +132,7 @@ func (q *Queries) ListActivityLogs(ctx context.Context, arg ListActivityLogsPara
 			&i.Username,
 			&i.CreatedAt,
 			&i.Source,
+			&i.ClientUuid,
 		); err != nil {
 			return nil, err
 		}
@@ -131,10 +146,10 @@ func (q *Queries) ListActivityLogs(ctx context.Context, arg ListActivityLogsPara
 
 const shipActivityLog = `-- name: ShipActivityLog :exec
 INSERT INTO activity_log (uuid, action_query, ip_address, log_action, log_description, log_session_code,
-                          log_time, log_title, role_code, username, source)
+                          log_time, log_title, role_code, username, source, client_uuid)
 VALUES ($1, $2, $3, $4,
         $5, $6, $7, $8,
-        $9, $10, $11)
+        $9, $10, $11, $12)
 ON CONFLICT DO NOTHING
 `
 
@@ -150,6 +165,7 @@ type ShipActivityLogParams struct {
 	RoleCode       *string
 	Username       *string
 	Source         *string
+	ClientUuid     *uuid.UUID
 }
 
 // Written only by the outbox shipper; replays are ignored (uuid is the only
@@ -168,6 +184,7 @@ func (q *Queries) ShipActivityLog(ctx context.Context, arg ShipActivityLogParams
 		arg.RoleCode,
 		arg.Username,
 		arg.Source,
+		arg.ClientUuid,
 	)
 	return err
 }

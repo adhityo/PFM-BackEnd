@@ -31,6 +31,7 @@ type MarketingAgentRequest struct {
 	BankBranch         string `json:"bank_branch" validate:"omitempty,max=255,safe_text"`
 	AgentLevel         string `json:"agent_level" validate:"omitempty,max=255,safe_text"`
 	LeaderAgentUUID    string `json:"leader_agent_uuid" validate:"omitempty,uuid"`
+	ClientUUID         string `json:"client_uuid" validate:"required,uuid"`
 }
 
 // Normalize trims string input.
@@ -51,6 +52,7 @@ func (r *MarketingAgentRequest) Normalize() {
 	r.BankBranch = strings.TrimSpace(r.BankBranch)
 	r.AgentLevel = strings.TrimSpace(r.AgentLevel)
 	r.LeaderAgentUUID = strings.TrimSpace(r.LeaderAgentUUID)
+	r.ClientUUID = strings.TrimSpace(r.ClientUUID)
 }
 
 // MarketingAgentResponse is the public representation of marketing_agent.
@@ -82,6 +84,9 @@ type MarketingAgentResponse struct {
 	LeaderAgentUUID        *uuid.UUID  `json:"leader_agent_uuid"`
 	LeaderAgentName        *string     `json:"leader_agent_name"`
 	LeaderAgentNumber      *string     `json:"leader_agent_number"`
+	ClientUUID             *uuid.UUID  `json:"client_uuid"`
+	ClientName             *string     `json:"client_name"`
+	ClientCode             *string     `json:"client_code"`
 	CreatedAt              time.Time   `json:"created_at"`
 	UpdatedAt              time.Time   `json:"updated_at"`
 }
@@ -116,6 +121,9 @@ func MarketingAgentFromRow(r sqlc.GetMarketingAgentByUUIDRow) MarketingAgentResp
 		LeaderAgentUUID:        r.LeaderAgentUuid,
 		LeaderAgentName:        r.LeaderAgentName,
 		LeaderAgentNumber:      r.LeaderAgentNumber,
+		ClientUUID:             r.ClientUuid,
+		ClientName:             r.ClientName,
+		ClientCode:             r.ClientCode,
 		CreatedAt:              r.CreatedAt,
 		UpdatedAt:              r.UpdatedAt,
 	}

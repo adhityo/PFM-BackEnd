@@ -646,7 +646,7 @@ func (q *Queries) LockBond(ctx context.Context, argUuid uuid.UUID) (LockBondRow,
 }
 
 const lockBondTrade = `-- name: LockBondTrade :one
-SELECT id, uuid, bond_id, nominal, bond_trade_status, bond_periode_option_id, created_by, updated_at
+SELECT id, uuid, bond_id, nominal, bond_trade_status, bond_periode_option_id, created_by, updated_by, updated_at
 FROM bond_trade WHERE uuid = $1 AND deleted_at IS NULL FOR UPDATE
 `
 
@@ -658,6 +658,7 @@ type LockBondTradeRow struct {
 	BondTradeStatus     *int16
 	BondPeriodeOptionID *int64
 	CreatedBy           *string
+	UpdatedBy           *string
 	UpdatedAt           time.Time
 }
 
@@ -672,6 +673,7 @@ func (q *Queries) LockBondTrade(ctx context.Context, argUuid uuid.UUID) (LockBon
 		&i.BondTradeStatus,
 		&i.BondPeriodeOptionID,
 		&i.CreatedBy,
+		&i.UpdatedBy,
 		&i.UpdatedAt,
 	)
 	return i, err

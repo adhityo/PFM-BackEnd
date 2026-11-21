@@ -23,6 +23,7 @@ type PlacementRequest struct {
 	StartDate             string `json:"start_date" validate:"required,datetime=2006-01-02"`
 	Status                *int16 `json:"status" validate:"omitempty,min=0"`
 	InvestmentManagerUUID string `json:"investment_manager_uuid" validate:"omitempty,uuid"`
+	ClientUUID            string `json:"client_uuid" validate:"required,uuid"`
 }
 
 // Normalize trims string input.
@@ -34,6 +35,7 @@ func (r *PlacementRequest) Normalize() {
 	r.PlacementValue = strings.TrimSpace(r.PlacementValue)
 	r.StartDate = strings.TrimSpace(r.StartDate)
 	r.InvestmentManagerUUID = strings.TrimSpace(r.InvestmentManagerUUID)
+	r.ClientUUID = strings.TrimSpace(r.ClientUUID)
 }
 
 // PlacementResponse is the public representation of placement.
@@ -49,6 +51,9 @@ type PlacementResponse struct {
 	InvestmentManagerUUID *uuid.UUID       `json:"investment_manager_uuid"`
 	InvestmentManagerName *string          `json:"investment_manager_name"`
 	InvestmentManagerCode *string          `json:"investment_manager_code"`
+	ClientUUID            *uuid.UUID       `json:"client_uuid"`
+	ClientName            *string          `json:"client_name"`
+	ClientCode            *string          `json:"client_code"`
 	CreatedAt             time.Time        `json:"created_at"`
 	UpdatedAt             time.Time        `json:"updated_at"`
 }
@@ -67,6 +72,9 @@ func PlacementFromRow(r sqlc.GetPlacementByUUIDRow) PlacementResponse {
 		InvestmentManagerUUID: r.InvestmentManagerUuid,
 		InvestmentManagerName: r.InvestmentManagerName,
 		InvestmentManagerCode: r.InvestmentManagerCode,
+		ClientUUID:            r.ClientUuid,
+		ClientName:            r.ClientName,
+		ClientCode:            r.ClientCode,
 		CreatedAt:             r.CreatedAt,
 		UpdatedAt:             r.UpdatedAt,
 	}

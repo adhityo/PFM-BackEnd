@@ -15,30 +15,36 @@ import (
 const countInvestor = `-- name: CountInvestor :one
 SELECT count(*) FROM investor t
 WHERE t.deleted_at IS NULL
-  AND ($1::text IS NULL
-       OR t.investor_name ILIKE '%' || $1 || '%' ESCAPE '\'
-       OR t.investor_number ILIKE '%' || $1 || '%' ESCAPE '\')
-  AND ($2::bigint IS NULL OR t.city_id = $2)
-  AND ($3::bigint IS NULL OR t.country_id = $3)
-  AND ($4::bigint IS NULL OR t.investor_category_id = $4)
-  AND ($5::bigint IS NULL OR t.province_id = $5)
+  AND ($1::bigint IS NULL OR t.client_id = $1)
+  AND ($2::text IS NULL
+       OR t.investor_name ILIKE '%' || $2 || '%' ESCAPE '\'
+       OR t.investor_number ILIKE '%' || $2 || '%' ESCAPE '\')
+  AND ($3::bigint IS NULL OR t.city_id = $3)
+  AND ($4::bigint IS NULL OR t.country_id = $4)
+  AND ($5::bigint IS NULL OR t.investor_category_id = $5)
+  AND ($6::bigint IS NULL OR t.province_id = $6)
+  AND ($7::bigint IS NULL OR t.client_id = $7)
 `
 
 type CountInvestorParams struct {
+	ScopeClientID      *int64
 	Q                  *string
 	CityID             *int64
 	CountryID          *int64
 	InvestorCategoryID *int64
 	ProvinceID         *int64
+	ClientID           *int64
 }
 
 func (q *Queries) CountInvestor(ctx context.Context, arg CountInvestorParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countInvestor,
+		arg.ScopeClientID,
 		arg.Q,
 		arg.CityID,
 		arg.CountryID,
 		arg.InvestorCategoryID,
 		arg.ProvinceID,
+		arg.ClientID,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -46,7 +52,7 @@ func (q *Queries) CountInvestor(ctx context.Context, arg CountInvestorParams) (i
 }
 
 const createInvestor = `-- name: CreateInvestor :one
-INSERT INTO investor (uuid, address, description, email, investor_name, mobile_phone, npwp, status, telephone, city_id, country_id, investor_category_id, province_id, address_city, address_postal_code, bank, bank_account_name, bank_account_number, bank_branch, corresponding_address, corresponding_address_city, corresponding_address_postal_code, identity_number, marketing_agent_code, created_by, updated_by)
+INSERT INTO investor (uuid, address, description, email, investor_name, mobile_phone, npwp, status, telephone, city_id, country_id, investor_category_id, province_id, address_city, address_postal_code, bank, bank_account_name, bank_account_number, bank_branch, corresponding_address, corresponding_address_city, corresponding_address_postal_code, identity_number, marketing_agent_code, client_id, created_by, updated_by)
 VALUES ($1,
         $2,
         $3,
@@ -72,7 +78,8 @@ VALUES ($1,
         $23,
         $24,
         $25,
-        $25)
+        $26,
+        $26)
 RETURNING uuid
 `
 
@@ -101,6 +108,7 @@ type CreateInvestorParams struct {
 	CorrespondingAddressPostalCode *string
 	IdentityNumber                 *string
 	MarketingAgentCode             *string
+	ClientID                       *int64
 	Actor                          *string
 }
 
@@ -130,6 +138,7 @@ func (q *Queries) CreateInvestor(ctx context.Context, arg CreateInvestorParams) 
 		arg.CorrespondingAddressPostalCode,
 		arg.IdentityNumber,
 		arg.MarketingAgentCode,
+		arg.ClientID,
 		arg.Actor,
 	)
 	var uuid uuid.UUID
@@ -139,14 +148,21 @@ func (q *Queries) CreateInvestor(ctx context.Context, arg CreateInvestorParams) 
 
 const getInvestorByUUID = `-- name: GetInvestorByUUID :one
 
-SELECT t.id, t.uuid, t.address, t.description, t.email, t.investor_name, t.investor_number, t.mobile_phone, t.npwp, t.status, t.telephone, t.city_id, t.country_id, t.investor_category_id, t.province_id, t.address_city, t.address_postal_code, t.bank, t.bank_account_name, t.bank_account_number, t.bank_branch, t.corresponding_address, t.corresponding_address_city, t.corresponding_address_postal_code, t.identity_number, t.marketing_agent_code, t.investor_number_counter, t.investor_unique_number, t.is_synchronized, t.synchronize_notes, r_city_id.uuid AS city_uuid, r_city_id.city_name AS city_name, r_city_id.city_code AS city_code, r_country_id.uuid AS country_uuid, r_country_id.country_name AS country_name, r_country_id.country_code AS country_code, r_investor_category_id.uuid AS investor_category_uuid, r_investor_category_id.investor_category_name AS investor_category_name, r_investor_category_id.investor_category_code AS investor_category_code, r_province_id.uuid AS province_uuid, r_province_id.province_name AS province_name, r_province_id.province_code AS province_code, t.created_at, t.updated_at
+SELECT t.id, t.uuid, t.address, t.description, t.email, t.investor_name, t.investor_number, t.mobile_phone, t.npwp, t.status, t.telephone, t.city_id, t.country_id, t.investor_category_id, t.province_id, t.address_city, t.address_postal_code, t.bank, t.bank_account_name, t.bank_account_number, t.bank_branch, t.corresponding_address, t.corresponding_address_city, t.corresponding_address_postal_code, t.identity_number, t.marketing_agent_code, t.investor_number_counter, t.investor_unique_number, t.is_synchronized, t.synchronize_notes, t.client_id, r_city_id.uuid AS city_uuid, r_city_id.city_name AS city_name, r_city_id.city_code AS city_code, r_country_id.uuid AS country_uuid, r_country_id.country_name AS country_name, r_country_id.country_code AS country_code, r_investor_category_id.uuid AS investor_category_uuid, r_investor_category_id.investor_category_name AS investor_category_name, r_investor_category_id.investor_category_code AS investor_category_code, r_province_id.uuid AS province_uuid, r_province_id.province_name AS province_name, r_province_id.province_code AS province_code, r_client_id.uuid AS client_uuid, r_client_id.client_name AS client_name, r_client_id.client_code AS client_code, t.created_at, t.updated_at
 FROM investor t
 LEFT JOIN city r_city_id ON r_city_id.id = t.city_id
 LEFT JOIN country r_country_id ON r_country_id.id = t.country_id
 LEFT JOIN investor_category r_investor_category_id ON r_investor_category_id.id = t.investor_category_id
 LEFT JOIN province r_province_id ON r_province_id.id = t.province_id
+LEFT JOIN client r_client_id ON r_client_id.id = t.client_id
 WHERE t.uuid = $1 AND t.deleted_at IS NULL
+  AND ($2::bigint IS NULL OR t.client_id = $2)
 `
+
+type GetInvestorByUUIDParams struct {
+	Uuid          uuid.UUID
+	ScopeClientID *int64
+}
 
 type GetInvestorByUUIDRow struct {
 	ID                             int64
@@ -179,6 +195,7 @@ type GetInvestorByUUIDRow struct {
 	InvestorUniqueNumber           *string
 	IsSynchronized                 bool
 	SynchronizeNotes               *string
+	ClientID                       *int64
 	CityUuid                       *uuid.UUID
 	CityName                       *string
 	CityCode                       *string
@@ -191,13 +208,16 @@ type GetInvestorByUUIDRow struct {
 	ProvinceUuid                   *uuid.UUID
 	ProvinceName                   *string
 	ProvinceCode                   *string
+	ClientUuid                     *uuid.UUID
+	ClientName                     *string
+	ClientCode                     *string
 	CreatedAt                      time.Time
 	UpdatedAt                      time.Time
 }
 
 // Code generated by cmd/scaffold; DO NOT EDIT.
-func (q *Queries) GetInvestorByUUID(ctx context.Context, argUuid uuid.UUID) (GetInvestorByUUIDRow, error) {
-	row := q.db.QueryRow(ctx, getInvestorByUUID, argUuid)
+func (q *Queries) GetInvestorByUUID(ctx context.Context, arg GetInvestorByUUIDParams) (GetInvestorByUUIDRow, error) {
+	row := q.db.QueryRow(ctx, getInvestorByUUID, arg.Uuid, arg.ScopeClientID)
 	var i GetInvestorByUUIDRow
 	err := row.Scan(
 		&i.ID,
@@ -230,6 +250,7 @@ func (q *Queries) GetInvestorByUUID(ctx context.Context, argUuid uuid.UUID) (Get
 		&i.InvestorUniqueNumber,
 		&i.IsSynchronized,
 		&i.SynchronizeNotes,
+		&i.ClientID,
 		&i.CityUuid,
 		&i.CityName,
 		&i.CityCode,
@@ -242,6 +263,9 @@ func (q *Queries) GetInvestorByUUID(ctx context.Context, argUuid uuid.UUID) (Get
 		&i.ProvinceUuid,
 		&i.ProvinceName,
 		&i.ProvinceCode,
+		&i.ClientUuid,
+		&i.ClientName,
+		&i.ClientCode,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -249,37 +273,42 @@ func (q *Queries) GetInvestorByUUID(ctx context.Context, argUuid uuid.UUID) (Get
 }
 
 const listInvestor = `-- name: ListInvestor :many
-SELECT t.id, t.uuid, t.address, t.description, t.email, t.investor_name, t.investor_number, t.mobile_phone, t.npwp, t.status, t.telephone, t.city_id, t.country_id, t.investor_category_id, t.province_id, t.address_city, t.address_postal_code, t.bank, t.bank_account_name, t.bank_account_number, t.bank_branch, t.corresponding_address, t.corresponding_address_city, t.corresponding_address_postal_code, t.identity_number, t.marketing_agent_code, t.investor_number_counter, t.investor_unique_number, t.is_synchronized, t.synchronize_notes, r_city_id.uuid AS city_uuid, r_city_id.city_name AS city_name, r_city_id.city_code AS city_code, r_country_id.uuid AS country_uuid, r_country_id.country_name AS country_name, r_country_id.country_code AS country_code, r_investor_category_id.uuid AS investor_category_uuid, r_investor_category_id.investor_category_name AS investor_category_name, r_investor_category_id.investor_category_code AS investor_category_code, r_province_id.uuid AS province_uuid, r_province_id.province_name AS province_name, r_province_id.province_code AS province_code, t.created_at, t.updated_at
+SELECT t.id, t.uuid, t.address, t.description, t.email, t.investor_name, t.investor_number, t.mobile_phone, t.npwp, t.status, t.telephone, t.city_id, t.country_id, t.investor_category_id, t.province_id, t.address_city, t.address_postal_code, t.bank, t.bank_account_name, t.bank_account_number, t.bank_branch, t.corresponding_address, t.corresponding_address_city, t.corresponding_address_postal_code, t.identity_number, t.marketing_agent_code, t.investor_number_counter, t.investor_unique_number, t.is_synchronized, t.synchronize_notes, t.client_id, r_city_id.uuid AS city_uuid, r_city_id.city_name AS city_name, r_city_id.city_code AS city_code, r_country_id.uuid AS country_uuid, r_country_id.country_name AS country_name, r_country_id.country_code AS country_code, r_investor_category_id.uuid AS investor_category_uuid, r_investor_category_id.investor_category_name AS investor_category_name, r_investor_category_id.investor_category_code AS investor_category_code, r_province_id.uuid AS province_uuid, r_province_id.province_name AS province_name, r_province_id.province_code AS province_code, r_client_id.uuid AS client_uuid, r_client_id.client_name AS client_name, r_client_id.client_code AS client_code, t.created_at, t.updated_at
 FROM investor t
 LEFT JOIN city r_city_id ON r_city_id.id = t.city_id
 LEFT JOIN country r_country_id ON r_country_id.id = t.country_id
 LEFT JOIN investor_category r_investor_category_id ON r_investor_category_id.id = t.investor_category_id
 LEFT JOIN province r_province_id ON r_province_id.id = t.province_id
+LEFT JOIN client r_client_id ON r_client_id.id = t.client_id
 WHERE t.deleted_at IS NULL
-  AND ($1::text IS NULL
-       OR t.investor_name ILIKE '%' || $1 || '%' ESCAPE '\'
-       OR t.investor_number ILIKE '%' || $1 || '%' ESCAPE '\')
-  AND ($2::bigint IS NULL OR t.city_id = $2)
-  AND ($3::bigint IS NULL OR t.country_id = $3)
-  AND ($4::bigint IS NULL OR t.investor_category_id = $4)
-  AND ($5::bigint IS NULL OR t.province_id = $5)
+  AND ($1::bigint IS NULL OR t.client_id = $1)
+  AND ($2::text IS NULL
+       OR t.investor_name ILIKE '%' || $2 || '%' ESCAPE '\'
+       OR t.investor_number ILIKE '%' || $2 || '%' ESCAPE '\')
+  AND ($3::bigint IS NULL OR t.city_id = $3)
+  AND ($4::bigint IS NULL OR t.country_id = $4)
+  AND ($5::bigint IS NULL OR t.investor_category_id = $5)
+  AND ($6::bigint IS NULL OR t.province_id = $6)
+  AND ($7::bigint IS NULL OR t.client_id = $7)
 ORDER BY
-  CASE WHEN $6::text = 'investor_number' THEN t.investor_number END ASC,
-  CASE WHEN $6::text = '-investor_number' THEN t.investor_number END DESC,
-  CASE WHEN $6::text = 'investor_name' THEN t.investor_name END ASC,
-  CASE WHEN $6::text = '-investor_name' THEN t.investor_name END DESC,
-  CASE WHEN $6::text = 'created_at' THEN t.created_at END ASC,
-  CASE WHEN $6::text = '-created_at' THEN t.created_at END DESC,
+  CASE WHEN $8::text = 'investor_number' THEN t.investor_number END ASC,
+  CASE WHEN $8::text = '-investor_number' THEN t.investor_number END DESC,
+  CASE WHEN $8::text = 'investor_name' THEN t.investor_name END ASC,
+  CASE WHEN $8::text = '-investor_name' THEN t.investor_name END DESC,
+  CASE WHEN $8::text = 'created_at' THEN t.created_at END ASC,
+  CASE WHEN $8::text = '-created_at' THEN t.created_at END DESC,
   t.id DESC
-LIMIT $8 OFFSET $7
+LIMIT $10 OFFSET $9
 `
 
 type ListInvestorParams struct {
+	ScopeClientID      *int64
 	Q                  *string
 	CityID             *int64
 	CountryID          *int64
 	InvestorCategoryID *int64
 	ProvinceID         *int64
+	ClientID           *int64
 	Sort               string
 	Offset             int32
 	Limit              int32
@@ -316,6 +345,7 @@ type ListInvestorRow struct {
 	InvestorUniqueNumber           *string
 	IsSynchronized                 bool
 	SynchronizeNotes               *string
+	ClientID                       *int64
 	CityUuid                       *uuid.UUID
 	CityName                       *string
 	CityCode                       *string
@@ -328,17 +358,22 @@ type ListInvestorRow struct {
 	ProvinceUuid                   *uuid.UUID
 	ProvinceName                   *string
 	ProvinceCode                   *string
+	ClientUuid                     *uuid.UUID
+	ClientName                     *string
+	ClientCode                     *string
 	CreatedAt                      time.Time
 	UpdatedAt                      time.Time
 }
 
 func (q *Queries) ListInvestor(ctx context.Context, arg ListInvestorParams) ([]ListInvestorRow, error) {
 	rows, err := q.db.Query(ctx, listInvestor,
+		arg.ScopeClientID,
 		arg.Q,
 		arg.CityID,
 		arg.CountryID,
 		arg.InvestorCategoryID,
 		arg.ProvinceID,
+		arg.ClientID,
 		arg.Sort,
 		arg.Offset,
 		arg.Limit,
@@ -381,6 +416,7 @@ func (q *Queries) ListInvestor(ctx context.Context, arg ListInvestorParams) ([]L
 			&i.InvestorUniqueNumber,
 			&i.IsSynchronized,
 			&i.SynchronizeNotes,
+			&i.ClientID,
 			&i.CityUuid,
 			&i.CityName,
 			&i.CityCode,
@@ -393,6 +429,9 @@ func (q *Queries) ListInvestor(ctx context.Context, arg ListInvestorParams) ([]L
 			&i.ProvinceUuid,
 			&i.ProvinceName,
 			&i.ProvinceCode,
+			&i.ClientUuid,
+			&i.ClientName,
+			&i.ClientCode,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -451,8 +490,9 @@ SET address = $1,
     corresponding_address_postal_code = $21,
     identity_number = $22,
     marketing_agent_code = $23,
-    updated_by = $24
-WHERE t.uuid = $25 AND t.updated_at = $26 AND t.deleted_at IS NULL
+    client_id = $24,
+    updated_by = $25
+WHERE t.uuid = $26 AND t.updated_at = $27 AND t.deleted_at IS NULL
 `
 
 type UpdateInvestorParams struct {
@@ -479,6 +519,7 @@ type UpdateInvestorParams struct {
 	CorrespondingAddressPostalCode *string
 	IdentityNumber                 *string
 	MarketingAgentCode             *string
+	ClientID                       *int64
 	Actor                          *string
 	Uuid                           uuid.UUID
 	ExpectedUpdatedAt              time.Time
@@ -509,6 +550,7 @@ func (q *Queries) UpdateInvestor(ctx context.Context, arg UpdateInvestorParams) 
 		arg.CorrespondingAddressPostalCode,
 		arg.IdentityNumber,
 		arg.MarketingAgentCode,
+		arg.ClientID,
 		arg.Actor,
 		arg.Uuid,
 		arg.ExpectedUpdatedAt,

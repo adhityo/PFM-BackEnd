@@ -18,13 +18,14 @@ type PropertyAssetRequest struct {
 	Description           string `json:"description" validate:"omitempty,max=255,safe_text"`
 	LatestAppraisalDate   string `json:"latest_appraisal_date" validate:"omitempty,datetime=2006-01-02"`
 	LatestAppraisalValue  string `json:"latest_appraisal_value" validate:"omitempty,decimal=20.4,dgte=0"`
-	PropertyAssetCode     string `json:"property_asset_code" validate:"required,max=255,code"`
-	PropertyAssetName     string `json:"property_asset_name" validate:"required,max=255,safe_text"`
+	PropertyAssetCode     string `json:"property_asset_code" validate:"omitempty,max=255,code"`
+	PropertyAssetName     string `json:"property_asset_name" validate:"omitempty,max=255,safe_text"`
 	PropertyAssetNumber   string `json:"property_asset_number" validate:"omitempty,max=255,safe_text"`
 	PurchaseDate          string `json:"purchase_date" validate:"omitempty,datetime=2006-01-02"`
 	PurchaseValue         string `json:"purchase_value" validate:"omitempty,decimal=20.4,dgte=0"`
 	Status                *int16 `json:"status" validate:"omitempty,min=0"`
 	PropertyAssetTypeUUID string `json:"property_asset_type_uuid" validate:"omitempty,uuid"`
+	ClientUUID            string `json:"client_uuid" validate:"required,uuid"`
 }
 
 // Normalize trims string input.
@@ -38,6 +39,7 @@ func (r *PropertyAssetRequest) Normalize() {
 	r.PurchaseDate = strings.TrimSpace(r.PurchaseDate)
 	r.PurchaseValue = strings.TrimSpace(r.PurchaseValue)
 	r.PropertyAssetTypeUUID = strings.TrimSpace(r.PropertyAssetTypeUUID)
+	r.ClientUUID = strings.TrimSpace(r.ClientUUID)
 }
 
 // PropertyAssetResponse is the public representation of property_asset.
@@ -55,6 +57,9 @@ type PropertyAssetResponse struct {
 	PropertyAssetTypeUUID *uuid.UUID       `json:"property_asset_type_uuid"`
 	PropertyAssetTypeName *string          `json:"property_asset_type_name"`
 	PropertyAssetTypeCode *string          `json:"property_asset_type_code"`
+	ClientUUID            *uuid.UUID       `json:"client_uuid"`
+	ClientName            *string          `json:"client_name"`
+	ClientCode            *string          `json:"client_code"`
 	CreatedAt             time.Time        `json:"created_at"`
 	UpdatedAt             time.Time        `json:"updated_at"`
 }
@@ -75,6 +80,9 @@ func PropertyAssetFromRow(r sqlc.GetPropertyAssetByUUIDRow) PropertyAssetRespons
 		PropertyAssetTypeUUID: r.PropertyAssetTypeUuid,
 		PropertyAssetTypeName: r.PropertyAssetTypeName,
 		PropertyAssetTypeCode: r.PropertyAssetTypeCode,
+		ClientUUID:            r.ClientUuid,
+		ClientName:            r.ClientName,
+		ClientCode:            r.ClientCode,
 		CreatedAt:             r.CreatedAt,
 		UpdatedAt:             r.UpdatedAt,
 	}

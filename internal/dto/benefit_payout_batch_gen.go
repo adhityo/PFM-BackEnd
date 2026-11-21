@@ -20,12 +20,14 @@ type BenefitPayoutBatchRequest struct {
 	Description            string `json:"description" validate:"omitempty,max=255,safe_text"`
 	Month                  *int32 `json:"month" validate:"required,min=0,min=1,max=12"`
 	Year                   *int32 `json:"year" validate:"required,min=0,min=2000,max=2100"`
+	ClientUUID             string `json:"client_uuid" validate:"required,uuid"`
 }
 
 // Normalize trims string input.
 func (r *BenefitPayoutBatchRequest) Normalize() {
 	r.BenefitPayoutBatchName = strings.TrimSpace(r.BenefitPayoutBatchName)
 	r.Description = strings.TrimSpace(r.Description)
+	r.ClientUUID = strings.TrimSpace(r.ClientUUID)
 }
 
 // BenefitPayoutBatchResponse is the public representation of benefit_payout_batch.
@@ -43,6 +45,9 @@ type BenefitPayoutBatchResponse struct {
 	Month                  *int32           `json:"month"`
 	TotalBeneficiaries     *int32           `json:"total_beneficiaries"`
 	Year                   *int32           `json:"year"`
+	ClientUUID             *uuid.UUID       `json:"client_uuid"`
+	ClientName             *string          `json:"client_name"`
+	ClientCode             *string          `json:"client_code"`
 	CreatedAt              time.Time        `json:"created_at"`
 	UpdatedAt              time.Time        `json:"updated_at"`
 }
@@ -63,6 +68,9 @@ func BenefitPayoutBatchFromRow(r sqlc.GetBenefitPayoutBatchByUUIDRow) BenefitPay
 		Month:                  r.Month,
 		TotalBeneficiaries:     r.TotalBeneficiaries,
 		Year:                   r.Year,
+		ClientUUID:             r.ClientUuid,
+		ClientName:             r.ClientName,
+		ClientCode:             r.ClientCode,
 		CreatedAt:              r.CreatedAt,
 		UpdatedAt:              r.UpdatedAt,
 	}
