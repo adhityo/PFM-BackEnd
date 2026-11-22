@@ -26,6 +26,7 @@ func NewPropertyAssetRepository(tx *database.TxManager) PropertyAssetRepository 
 
 type propertyAssetRefs struct {
 	propertyAssetTypeID *int64
+	clientID            *int64
 }
 
 // resolve turns *_uuid fields into internal ids (FOR SHARE inside the transaction).
@@ -35,25 +36,33 @@ func (r propertyAssetRepository) resolve(ctx context.Context, req dto.PropertyAs
 	if refs.propertyAssetTypeID, err = database.RefID(ctx, r.tx, "property_asset_type", req.PropertyAssetTypeUUID, "property_asset_type_uuid"); err != nil {
 		return refs, err
 	}
+	if refs.clientID, err = database.RefID(ctx, r.tx, "client", req.ClientUUID, "client_uuid"); err != nil {
+		return refs, err
+	}
 	return refs, nil
 }
 
 func (r propertyAssetRepository) Get(ctx context.Context, id uuid.UUID) (sqlc.GetPropertyAssetByUUIDRow, error) {
-	row, err := r.tx.Queries(ctx).GetPropertyAssetByUUID(ctx, id)
+	row, err := r.tx.Queries(ctx).GetPropertyAssetByUUID(ctx, sqlc.GetPropertyAssetByUUIDParams{Uuid: id, ScopeClientID: crud.ScopeClientID(ctx)})
 	return row, database.MapError("get property_asset", err)
 }
 
 func (r propertyAssetRepository) List(ctx context.Context, q httpx.ListQuery) ([]sqlc.GetPropertyAssetByUUIDRow, int64, error) {
+	scope := crud.ScopeClientID(ctx)
 	propertyAssetTypeID, err := database.FilterRefID(ctx, r.tx, "property_asset_type", "property_asset_type_uuid", q.Text("property_asset_type_uuid"))
 	if err != nil {
 		return nil, 0, err
 	}
+	clientID, err := database.FilterRefID(ctx, r.tx, "client", "client_uuid", q.Text("client_uuid"))
+	if err != nil {
+		return nil, 0, err
+	}
 	qs := r.tx.Queries(ctx)
-	rows, err := qs.ListPropertyAsset(ctx, sqlc.ListPropertyAssetParams{Q: q.Like("q"), PropertyAssetTypeID: propertyAssetTypeID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
+	rows, err := qs.ListPropertyAsset(ctx, sqlc.ListPropertyAssetParams{ScopeClientID: scope, Q: q.Like("q"), PropertyAssetTypeID: propertyAssetTypeID, ClientID: clientID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
 	if err != nil {
 		return nil, 0, database.MapError("list property_asset", err)
 	}
-	total, err := qs.CountPropertyAsset(ctx, sqlc.CountPropertyAssetParams{Q: q.Like("q"), PropertyAssetTypeID: propertyAssetTypeID})
+	total, err := qs.CountPropertyAsset(ctx, sqlc.CountPropertyAssetParams{ScopeClientID: scope, Q: q.Like("q"), PropertyAssetTypeID: propertyAssetTypeID, ClientID: clientID})
 	if err != nil {
 		return nil, 0, database.MapError("count property_asset", err)
 	}
@@ -81,6 +90,7 @@ func (r propertyAssetRepository) Create(ctx context.Context, req dto.PropertyAss
 		PurchaseValue:        crud.Decimal(req.PurchaseValue),
 		Status:               req.Status,
 		PropertyAssetTypeID:  refs.propertyAssetTypeID,
+		ClientID:             refs.clientID,
 		Actor:                &actor,
 	})
 	return id, database.MapError("create property_asset", err)
@@ -102,6 +112,7 @@ func (r propertyAssetRepository) Update(ctx context.Context, id uuid.UUID, req d
 		PurchaseValue:        crud.Decimal(req.PurchaseValue),
 		Status:               req.Status,
 		PropertyAssetTypeID:  refs.propertyAssetTypeID,
+		ClientID:             refs.clientID,
 		Actor:                &actor,
 		Uuid:                 id,
 		ExpectedUpdatedAt:    expected,

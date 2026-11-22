@@ -23,21 +23,22 @@ func NewMarketingAgentDataHistoryRepository(tx *database.TxManager) MarketingAge
 }
 
 func (r marketingAgentDataHistoryRepository) Get(ctx context.Context, id uuid.UUID) (sqlc.GetMarketingAgentDataHistoryByUUIDRow, error) {
-	row, err := r.tx.Queries(ctx).GetMarketingAgentDataHistoryByUUID(ctx, id)
+	row, err := r.tx.Queries(ctx).GetMarketingAgentDataHistoryByUUID(ctx, sqlc.GetMarketingAgentDataHistoryByUUIDParams{Uuid: id, ScopeClientID: crud.ScopeClientID(ctx)})
 	return row, database.MapError("get marketing_agent_data_history", err)
 }
 
 func (r marketingAgentDataHistoryRepository) List(ctx context.Context, q httpx.ListQuery) ([]sqlc.GetMarketingAgentDataHistoryByUUIDRow, int64, error) {
+	scope := crud.ScopeClientID(ctx)
 	marketingAgentID, err := database.FilterRefID(ctx, r.tx, "marketing_agent", "marketing_agent_uuid", q.Text("marketing_agent_uuid"))
 	if err != nil {
 		return nil, 0, err
 	}
 	qs := r.tx.Queries(ctx)
-	rows, err := qs.ListMarketingAgentDataHistory(ctx, sqlc.ListMarketingAgentDataHistoryParams{Q: q.Like("q"), MarketingAgentID: marketingAgentID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
+	rows, err := qs.ListMarketingAgentDataHistory(ctx, sqlc.ListMarketingAgentDataHistoryParams{ScopeClientID: scope, Q: q.Like("q"), MarketingAgentID: marketingAgentID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
 	if err != nil {
 		return nil, 0, database.MapError("list marketing_agent_data_history", err)
 	}
-	total, err := qs.CountMarketingAgentDataHistory(ctx, sqlc.CountMarketingAgentDataHistoryParams{Q: q.Like("q"), MarketingAgentID: marketingAgentID})
+	total, err := qs.CountMarketingAgentDataHistory(ctx, sqlc.CountMarketingAgentDataHistoryParams{ScopeClientID: scope, Q: q.Like("q"), MarketingAgentID: marketingAgentID})
 	if err != nil {
 		return nil, 0, database.MapError("count marketing_agent_data_history", err)
 	}

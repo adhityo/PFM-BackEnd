@@ -84,6 +84,11 @@ var specs = func() map[string]spec {
 		"GET /me": {Name: "Profil & permission saya", Seq: 2, Folder: "auth", Resp: dto.MeResponse{},
 			Script: "if (res.status === 200) {\n  bru.setVar(\"permissionsVersion\", res.body.data.permissions_version);\n}",
 			Desc:   "Bootstrap sesi frontend: user, role, `is_admin`, `permissions[]` (ADMIN: seluruh katalog) dan `permissions_version`. Halaman tampil bila memegang `<resource>:read`, tombol bila memegang kode aksinya. Muat ulang bila header `X-Permissions-Version` respons mana pun berbeda."},
+		"PUT /me": {Name: "Ubah profil saya", Seq: 9, Folder: "auth", IfMatch: true, Req: dto.UpdateMeRequest{}, Resp: dto.MeResponse{},
+			Body: map[string]any{"first_name": "Budi Santoso", "email": "budi@example.test"},
+			Desc: "Pengguna mengubah profilnya sendiri: `first_name` dan `email` (role, status, client tetap diatur admin). " +
+				"Jalankan `GET /me` dulu untuk ETag. Mengganti email wajib `current_password` (422 bila kosong/salah) dan " +
+				"mengirim pemberitahuan ke alamat lama. Email yang sudah dipakai akun lain ditolak 409."},
 		"POST /auth/refresh": { //nolint:gosec // {{refreshToken}} is a collection variable, not a credential
 			Name: "Refresh token", Seq: 3, Folder: "auth", Body: map[string]any{"refresh_token": "{{refreshToken}}"},
 			Req: dto.RefreshRequest{}, Resp: dto.TokenResponse{}, Script: saveTokens,

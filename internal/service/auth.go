@@ -336,28 +336,87 @@ func (s *AuthService) ForgotPassword(ctx context.Context, in dto.ForgotPasswordR
 
 // Me returns the current user, role and effective permissions (resolved by
 // the authentication middleware, so they match what the API enforces).
-func (s *AuthService) Me(ctx context.Context) (dto.MeResponse, error) {
+// Me returns the current user, role and permissions, plus the user's
+// updated_at (ETag for PUT /me).
+func (s *AuthService) Me(ctx context.Context) (dto.MeResponse, time.Time, error) {
 	actor, err := auth.MustActor(ctx)
 	if err != nil {
-		return dto.MeResponse{}, err
+		return dto.MeResponse{}, time.Time{}, err
 	}
 	u, err := s.users.GetByUUID(ctx, actor.UserUUID, nil)
 	if err != nil {
-		return dto.MeResponse{}, err
+		return dto.MeResponse{}, time.Time{}, err
 	}
 	out := dto.MeResponse{User: dto.UserFromModel(u, s.now()), IsAdmin: actor.IsAdmin(),
 		Permissions: actor.Permissions(), PermissionsVersion: actor.PermissionsVersion()}
 	if u.RoleUUID != nil {
 		r, err := s.roles.GetByUUID(ctx, *u.RoleUUID)
 		if err != nil && !errors.Is(err, apperr.ErrNotFound) {
-			return dto.MeResponse{}, err
+			return dto.MeResponse{}, time.Time{}, err
 		}
 		if err == nil {
 			out.Role = &dto.MeRole{UUID: r.UUID, Code: r.RoleCode, Name: r.RoleName, MenuURL: r.MenuURL,
 				Active: r.Status != nil && *r.Status == model.StatusActive}
 		}
 	}
-	return out, nil
+	return out, u.UpdatedAt, nil
+}
+
+// UpdateMe changes the caller's own profile (name and email). A new email
+// needs the current password, and the previous address is notified.
+func (s *AuthService) UpdateMe(ctx context.Context, in dto.UpdateMeRequest, expected time.Time) (dto.MeResponse, time.Time, error) {
+	actor, err := auth.MustActor(ctx)
+	if err != nil {
+		return dto.MeResponse{}, time.Time{}, err
+	}
+	err = s.tx.WithinTx(ctx, func(ctx context.Context) error {
+		u, err := s.users.GetByUUID(ctx, actor.UserUUID, nil)
+		if err != nil {
+			return err
+		}
+		if !u.UpdatedAt.Equal(expected) {
+			return apperr.ErrPreconditionFailed
+		}
+		emailChanged := !strings.EqualFold(u.Email, in.Email) // same address in other case needs no password
+		if emailChanged {
+			if in.CurrentPassword == "" {
+				return apperr.Invalid("current_password", "required", "wajib diisi untuk mengganti email")
+			}
+			cred, err := s.users.CredentialByUUID(ctx, actor.UserUUID)
+			if err != nil {
+				return err
+			}
+			if cred.PasswordHash == nil {
+				return apperr.Forbidden("akun belum diaktivasi")
+			}
+			if ok, _, err := s.hasher.Verify(in.CurrentPassword, *cred.PasswordHash); err != nil || !ok {
+				return apperr.Invalid("current_password", "match", "password saat ini salah")
+			}
+		}
+		if err := s.users.UpdateProfile(ctx, actor.UserID, in.Email, nonEmptyPtr(in.FirstName), actor.AuditName(), expected); err != nil {
+			return err
+		}
+		desc := "nama"
+		if emailChanged {
+			desc = "nama/email"
+			if err := s.mailer.EmailChanged(ctx, u.Email, deref2(u.FirstName), u.Username, in.Email); err != nil {
+				return err
+			}
+		}
+		return s.audit.Record(ctx, audit.Entry{Action: "app_user.update_profile", Entity: "app_user", EntityUUID: actor.UserUUID,
+			Description: "ubah " + desc, Route: "PUT /me"})
+	})
+	if err != nil {
+		return dto.MeResponse{}, time.Time{}, err
+	}
+	return s.Me(ctx)
+}
+
+func nonEmptyPtr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 // checkPasswordPolicy enforces rules beyond length (validated on the DTO).

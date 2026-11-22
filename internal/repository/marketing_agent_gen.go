@@ -26,6 +26,7 @@ func NewMarketingAgentRepository(tx *database.TxManager) MarketingAgentRepositor
 
 type marketingAgentRefs struct {
 	leaderAgentID *int64
+	clientID      *int64
 }
 
 // resolve turns *_uuid fields into internal ids (FOR SHARE inside the transaction).
@@ -35,25 +36,33 @@ func (r marketingAgentRepository) resolve(ctx context.Context, req dto.Marketing
 	if refs.leaderAgentID, err = database.RefID(ctx, r.tx, "marketing_agent", req.LeaderAgentUUID, "leader_agent_uuid"); err != nil {
 		return refs, err
 	}
+	if refs.clientID, err = database.RefID(ctx, r.tx, "client", req.ClientUUID, "client_uuid"); err != nil {
+		return refs, err
+	}
 	return refs, nil
 }
 
 func (r marketingAgentRepository) Get(ctx context.Context, id uuid.UUID) (sqlc.GetMarketingAgentByUUIDRow, error) {
-	row, err := r.tx.Queries(ctx).GetMarketingAgentByUUID(ctx, id)
+	row, err := r.tx.Queries(ctx).GetMarketingAgentByUUID(ctx, sqlc.GetMarketingAgentByUUIDParams{Uuid: id, ScopeClientID: crud.ScopeClientID(ctx)})
 	return row, database.MapError("get marketing_agent", err)
 }
 
 func (r marketingAgentRepository) List(ctx context.Context, q httpx.ListQuery) ([]sqlc.GetMarketingAgentByUUIDRow, int64, error) {
+	scope := crud.ScopeClientID(ctx)
 	leaderAgentID, err := database.FilterRefID(ctx, r.tx, "marketing_agent", "leader_agent_uuid", q.Text("leader_agent_uuid"))
 	if err != nil {
 		return nil, 0, err
 	}
+	clientID, err := database.FilterRefID(ctx, r.tx, "client", "client_uuid", q.Text("client_uuid"))
+	if err != nil {
+		return nil, 0, err
+	}
 	qs := r.tx.Queries(ctx)
-	rows, err := qs.ListMarketingAgent(ctx, sqlc.ListMarketingAgentParams{Q: q.Like("q"), LeaderAgentID: leaderAgentID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
+	rows, err := qs.ListMarketingAgent(ctx, sqlc.ListMarketingAgentParams{ScopeClientID: scope, Q: q.Like("q"), LeaderAgentID: leaderAgentID, ClientID: clientID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
 	if err != nil {
 		return nil, 0, database.MapError("list marketing_agent", err)
 	}
-	total, err := qs.CountMarketingAgent(ctx, sqlc.CountMarketingAgentParams{Q: q.Like("q"), LeaderAgentID: leaderAgentID})
+	total, err := qs.CountMarketingAgent(ctx, sqlc.CountMarketingAgentParams{ScopeClientID: scope, Q: q.Like("q"), LeaderAgentID: leaderAgentID, ClientID: clientID})
 	if err != nil {
 		return nil, 0, database.MapError("count marketing_agent", err)
 	}
@@ -88,6 +97,7 @@ func (r marketingAgentRepository) Create(ctx context.Context, req dto.MarketingA
 		BankBranch:         crud.Text(req.BankBranch),
 		AgentLevel:         crud.Text(req.AgentLevel),
 		LeaderAgentID:      refs.leaderAgentID,
+		ClientID:           refs.clientID,
 		Actor:              &actor,
 	})
 	return id, database.MapError("create marketing_agent", err)
@@ -116,6 +126,7 @@ func (r marketingAgentRepository) Update(ctx context.Context, id uuid.UUID, req 
 		BankBranch:         crud.Text(req.BankBranch),
 		AgentLevel:         crud.Text(req.AgentLevel),
 		LeaderAgentID:      refs.leaderAgentID,
+		ClientID:           refs.clientID,
 		Actor:              &actor,
 		Uuid:               id,
 		ExpectedUpdatedAt:  expected,

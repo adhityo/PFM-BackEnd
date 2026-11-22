@@ -27,6 +27,7 @@ type UserRepository interface {
 	List(ctx context.Context, f model.UserFilter, p model.Paging) ([]model.User, int64, error)
 	Create(ctx context.Context, u model.NewUser) (int64, error)
 	Update(ctx context.Context, u model.UserChange) (int64, error)
+	UpdateProfile(ctx context.Context, id int64, email string, firstName *string, actor string, expected time.Time) error
 	SoftDelete(ctx context.Context, id uuid.UUID, actor string, expected time.Time) (int64, error)
 	ResetCredential(ctx context.Context, id uuid.UUID, keyHash string, expires time.Time, actor string, expected time.Time) (int64, error)
 	SetLockedUntil(ctx context.Context, id uuid.UUID, until *time.Time, actor string, expected time.Time) (int64, error)
@@ -167,6 +168,12 @@ func (r *userRepository) Update(ctx context.Context, u model.UserChange) (int64,
 		return 0, staleIfNoRows("update user", err)
 	}
 	return row.ID, nil
+}
+
+func (r *userRepository) UpdateProfile(ctx context.Context, id int64, email string, firstName *string, actor string, expected time.Time) error {
+	_, err := r.tx.Queries(ctx).UpdateOwnProfile(ctx, sqlc.UpdateOwnProfileParams{Email: &email, FirstName: firstName,
+		Actor: &actor, ID: id, ExpectedUpdatedAt: expected})
+	return staleIfNoRows("update profile", err)
 }
 
 func (r *userRepository) SoftDelete(ctx context.Context, id uuid.UUID, actor string, expected time.Time) (int64, error) {

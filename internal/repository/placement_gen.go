@@ -26,6 +26,7 @@ func NewPlacementRepository(tx *database.TxManager) PlacementRepository {
 
 type placementRefs struct {
 	investmentManagerID *int64
+	clientID            *int64
 }
 
 // resolve turns *_uuid fields into internal ids (FOR SHARE inside the transaction).
@@ -35,25 +36,33 @@ func (r placementRepository) resolve(ctx context.Context, req dto.PlacementReque
 	if refs.investmentManagerID, err = database.RefID(ctx, r.tx, "investment_manager", req.InvestmentManagerUUID, "investment_manager_uuid"); err != nil {
 		return refs, err
 	}
+	if refs.clientID, err = database.RefID(ctx, r.tx, "client", req.ClientUUID, "client_uuid"); err != nil {
+		return refs, err
+	}
 	return refs, nil
 }
 
 func (r placementRepository) Get(ctx context.Context, id uuid.UUID) (sqlc.GetPlacementByUUIDRow, error) {
-	row, err := r.tx.Queries(ctx).GetPlacementByUUID(ctx, id)
+	row, err := r.tx.Queries(ctx).GetPlacementByUUID(ctx, sqlc.GetPlacementByUUIDParams{Uuid: id, ScopeClientID: crud.ScopeClientID(ctx)})
 	return row, database.MapError("get placement", err)
 }
 
 func (r placementRepository) List(ctx context.Context, q httpx.ListQuery) ([]sqlc.GetPlacementByUUIDRow, int64, error) {
+	scope := crud.ScopeClientID(ctx)
 	investmentManagerID, err := database.FilterRefID(ctx, r.tx, "investment_manager", "investment_manager_uuid", q.Text("investment_manager_uuid"))
 	if err != nil {
 		return nil, 0, err
 	}
+	clientID, err := database.FilterRefID(ctx, r.tx, "client", "client_uuid", q.Text("client_uuid"))
+	if err != nil {
+		return nil, 0, err
+	}
 	qs := r.tx.Queries(ctx)
-	rows, err := qs.ListPlacement(ctx, sqlc.ListPlacementParams{InvestmentManagerID: investmentManagerID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
+	rows, err := qs.ListPlacement(ctx, sqlc.ListPlacementParams{ScopeClientID: scope, InvestmentManagerID: investmentManagerID, ClientID: clientID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
 	if err != nil {
 		return nil, 0, database.MapError("list placement", err)
 	}
-	total, err := qs.CountPlacement(ctx, investmentManagerID)
+	total, err := qs.CountPlacement(ctx, sqlc.CountPlacementParams{ScopeClientID: scope, InvestmentManagerID: investmentManagerID, ClientID: clientID})
 	if err != nil {
 		return nil, 0, database.MapError("count placement", err)
 	}
@@ -79,6 +88,7 @@ func (r placementRepository) Create(ctx context.Context, req dto.PlacementReques
 		StartDate:           crud.Date(req.StartDate),
 		Status:              req.Status,
 		InvestmentManagerID: refs.investmentManagerID,
+		ClientID:            refs.clientID,
 		Actor:               &actor,
 	})
 	return id, database.MapError("create placement", err)
@@ -98,6 +108,7 @@ func (r placementRepository) Update(ctx context.Context, id uuid.UUID, req dto.P
 		StartDate:           crud.Date(req.StartDate),
 		Status:              req.Status,
 		InvestmentManagerID: refs.investmentManagerID,
+		ClientID:            refs.clientID,
 		Actor:               &actor,
 		Uuid:                id,
 		ExpectedUpdatedAt:   expected,

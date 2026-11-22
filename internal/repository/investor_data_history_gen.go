@@ -23,11 +23,12 @@ func NewInvestorDataHistoryRepository(tx *database.TxManager) InvestorDataHistor
 }
 
 func (r investorDataHistoryRepository) Get(ctx context.Context, id uuid.UUID) (sqlc.GetInvestorDataHistoryByUUIDRow, error) {
-	row, err := r.tx.Queries(ctx).GetInvestorDataHistoryByUUID(ctx, id)
+	row, err := r.tx.Queries(ctx).GetInvestorDataHistoryByUUID(ctx, sqlc.GetInvestorDataHistoryByUUIDParams{Uuid: id, ScopeClientID: crud.ScopeClientID(ctx)})
 	return row, database.MapError("get investor_data_history", err)
 }
 
 func (r investorDataHistoryRepository) List(ctx context.Context, q httpx.ListQuery) ([]sqlc.GetInvestorDataHistoryByUUIDRow, int64, error) {
+	scope := crud.ScopeClientID(ctx)
 	cityID, err := database.FilterRefID(ctx, r.tx, "city", "city_uuid", q.Text("city_uuid"))
 	if err != nil {
 		return nil, 0, err
@@ -49,11 +50,11 @@ func (r investorDataHistoryRepository) List(ctx context.Context, q httpx.ListQue
 		return nil, 0, err
 	}
 	qs := r.tx.Queries(ctx)
-	rows, err := qs.ListInvestorDataHistory(ctx, sqlc.ListInvestorDataHistoryParams{Q: q.Like("q"), CityID: cityID, CountryID: countryID, InvestorCategoryID: investorCategoryID, InvestorID: investorID, ProvinceID: provinceID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
+	rows, err := qs.ListInvestorDataHistory(ctx, sqlc.ListInvestorDataHistoryParams{ScopeClientID: scope, Q: q.Like("q"), CityID: cityID, CountryID: countryID, InvestorCategoryID: investorCategoryID, InvestorID: investorID, ProvinceID: provinceID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
 	if err != nil {
 		return nil, 0, database.MapError("list investor_data_history", err)
 	}
-	total, err := qs.CountInvestorDataHistory(ctx, sqlc.CountInvestorDataHistoryParams{Q: q.Like("q"), CityID: cityID, CountryID: countryID, InvestorCategoryID: investorCategoryID, InvestorID: investorID, ProvinceID: provinceID})
+	total, err := qs.CountInvestorDataHistory(ctx, sqlc.CountInvestorDataHistoryParams{ScopeClientID: scope, Q: q.Like("q"), CityID: cityID, CountryID: countryID, InvestorCategoryID: investorCategoryID, InvestorID: investorID, ProvinceID: provinceID})
 	if err != nil {
 		return nil, 0, database.MapError("count investor_data_history", err)
 	}

@@ -24,18 +24,37 @@ func NewBenefitPayoutBatchRepository(tx *database.TxManager) BenefitPayoutBatchR
 	return benefitPayoutBatchRepository{tx: tx}
 }
 
+type benefitPayoutBatchRefs struct {
+	clientID *int64
+}
+
+// resolve turns *_uuid fields into internal ids (FOR SHARE inside the transaction).
+func (r benefitPayoutBatchRepository) resolve(ctx context.Context, req dto.BenefitPayoutBatchRequest) (benefitPayoutBatchRefs, error) {
+	var refs benefitPayoutBatchRefs
+	var err error
+	if refs.clientID, err = database.RefID(ctx, r.tx, "client", req.ClientUUID, "client_uuid"); err != nil {
+		return refs, err
+	}
+	return refs, nil
+}
+
 func (r benefitPayoutBatchRepository) Get(ctx context.Context, id uuid.UUID) (sqlc.GetBenefitPayoutBatchByUUIDRow, error) {
-	row, err := r.tx.Queries(ctx).GetBenefitPayoutBatchByUUID(ctx, id)
+	row, err := r.tx.Queries(ctx).GetBenefitPayoutBatchByUUID(ctx, sqlc.GetBenefitPayoutBatchByUUIDParams{Uuid: id, ScopeClientID: crud.ScopeClientID(ctx)})
 	return row, database.MapError("get benefit_payout_batch", err)
 }
 
 func (r benefitPayoutBatchRepository) List(ctx context.Context, q httpx.ListQuery) ([]sqlc.GetBenefitPayoutBatchByUUIDRow, int64, error) {
+	scope := crud.ScopeClientID(ctx)
+	clientID, err := database.FilterRefID(ctx, r.tx, "client", "client_uuid", q.Text("client_uuid"))
+	if err != nil {
+		return nil, 0, err
+	}
 	qs := r.tx.Queries(ctx)
-	rows, err := qs.ListBenefitPayoutBatch(ctx, sqlc.ListBenefitPayoutBatchParams{Q: q.Like("q"), Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
+	rows, err := qs.ListBenefitPayoutBatch(ctx, sqlc.ListBenefitPayoutBatchParams{ScopeClientID: scope, Q: q.Like("q"), ClientID: clientID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
 	if err != nil {
 		return nil, 0, database.MapError("list benefit_payout_batch", err)
 	}
-	total, err := qs.CountBenefitPayoutBatch(ctx, q.Like("q"))
+	total, err := qs.CountBenefitPayoutBatch(ctx, sqlc.CountBenefitPayoutBatchParams{ScopeClientID: scope, Q: q.Like("q"), ClientID: clientID})
 	if err != nil {
 		return nil, 0, database.MapError("count benefit_payout_batch", err)
 	}
@@ -47,23 +66,33 @@ func (r benefitPayoutBatchRepository) List(ctx context.Context, q httpx.ListQuer
 }
 
 func (r benefitPayoutBatchRepository) Create(ctx context.Context, req dto.BenefitPayoutBatchRequest, actor string) (uuid.UUID, error) {
+	refs, err := r.resolve(ctx, req)
+	if err != nil {
+		return uuid.Nil, err
+	}
 	id, err := r.tx.Queries(ctx).CreateBenefitPayoutBatch(ctx, sqlc.CreateBenefitPayoutBatchParams{
 		Uuid:                   crud.NewID(),
 		BenefitPayoutBatchName: crud.Text(req.BenefitPayoutBatchName),
 		Description:            crud.Text(req.Description),
 		Month:                  req.Month,
 		Year:                   req.Year,
+		ClientID:               refs.clientID,
 		Actor:                  &actor,
 	})
 	return id, database.MapError("create benefit_payout_batch", err)
 }
 
 func (r benefitPayoutBatchRepository) Update(ctx context.Context, id uuid.UUID, req dto.BenefitPayoutBatchRequest, actor string, expected time.Time) error {
+	refs, err := r.resolve(ctx, req)
+	if err != nil {
+		return err
+	}
 	n, err := r.tx.Queries(ctx).UpdateBenefitPayoutBatch(ctx, sqlc.UpdateBenefitPayoutBatchParams{
 		BenefitPayoutBatchName: crud.Text(req.BenefitPayoutBatchName),
 		Description:            crud.Text(req.Description),
 		Month:                  req.Month,
 		Year:                   req.Year,
+		ClientID:               refs.clientID,
 		Actor:                  &actor,
 		Uuid:                   id,
 		ExpectedUpdatedAt:      expected,

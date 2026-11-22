@@ -30,6 +30,7 @@ func (h *AuthHandler) Register(r *auth.Router, limiter fiber.Handler) {
 	a.Authenticated(fiber.MethodPost, "/logout-all", h.LogoutAll)
 	a.Authenticated(fiber.MethodPost, "/change-password", h.ChangePassword)
 	r.Authenticated(fiber.MethodGet, "/me", h.Me)
+	r.Authenticated(fiber.MethodPut, "/me", h.UpdateMe)
 }
 
 func (h *AuthHandler) Login(c fiber.Ctx) error {
@@ -109,9 +110,28 @@ func (h *AuthHandler) ChangePassword(c fiber.Ctx) error {
 }
 
 func (h *AuthHandler) Me(c fiber.Ctx) error {
-	res, err := h.svc.Me(c.Context())
+	res, updated, err := h.svc.Me(c.Context())
 	if err != nil {
 		return err
 	}
+	httpx.SetETag(c, updated)
+	return httpx.OK(c, res)
+}
+
+// UpdateMe changes the caller's own profile (If-Match from GET /me).
+func (h *AuthHandler) UpdateMe(c fiber.Ctx) error {
+	expected, err := httpx.IfMatch(c)
+	if err != nil {
+		return err
+	}
+	var req dto.UpdateMeRequest
+	if err := httpx.BindJSON(c, h.v, &req); err != nil {
+		return err
+	}
+	res, updated, err := h.svc.UpdateMe(c.Context(), req, expected)
+	if err != nil {
+		return err
+	}
+	httpx.SetETag(c, updated)
 	return httpx.OK(c, res)
 }

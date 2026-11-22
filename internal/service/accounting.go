@@ -202,8 +202,8 @@ func (s *AccountingService) ApproveSettlement(ctx context.Context, id uuid.UUID,
 		if statusOf(row.CashSettlementStatus) != SettlementDraft {
 			return apperr.Conflict("hanya cash settlement draft yang dapat disetujui")
 		}
-		if row.CreatedBy != nil && *row.CreatedBy == actor.AuditName() {
-			return apperr.Forbidden("pembuat cash settlement tidak boleh menyetujuinya (maker-checker)")
+		if madeBy(actor, row.CreatedBy, row.UpdatedBy) {
+			return apperr.Forbidden("pembuat atau pengubah cash settlement tidak boleh menyetujuinya (maker-checker)")
 		}
 		if row.CashSettlementCategoryID == nil || row.CashSettlementValue == nil {
 			return apperr.Invalid("cash_settlement_category_uuid", "required", "kategori dan nilai wajib diisi")

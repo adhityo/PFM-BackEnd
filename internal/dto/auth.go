@@ -29,6 +29,19 @@ type ChangePasswordRequest struct {
 	NewPassword string `json:"new_password" validate:"required,min=12,max=128"`
 }
 
+// UpdateMeRequest is the self-service profile (PUT /me). Changing the email,
+// which is also a login and the password reset address, requires the current password.
+type UpdateMeRequest struct {
+	FirstName       string `json:"first_name"       validate:"omitempty,max=255,safe_text"`
+	Email           string `json:"email"            validate:"required,email,max=254"`
+	CurrentPassword string `json:"current_password" validate:"omitempty,max=128"`
+}
+
+func (r *UpdateMeRequest) Normalize() {
+	r.FirstName = strings.TrimSpace(r.FirstName)
+	r.Email = strings.ToLower(strings.TrimSpace(r.Email))
+}
+
 type TokenResponse struct {
 	AccessToken      string    `json:"access_token"`
 	TokenType        string    `json:"token_type"`

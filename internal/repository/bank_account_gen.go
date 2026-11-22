@@ -43,11 +43,12 @@ func (r bankAccountRepository) resolve(ctx context.Context, req dto.BankAccountR
 }
 
 func (r bankAccountRepository) Get(ctx context.Context, id uuid.UUID) (sqlc.GetBankAccountByUUIDRow, error) {
-	row, err := r.tx.Queries(ctx).GetBankAccountByUUID(ctx, id)
+	row, err := r.tx.Queries(ctx).GetBankAccountByUUID(ctx, sqlc.GetBankAccountByUUIDParams{Uuid: id, ScopeClientID: crud.ScopeClientID(ctx)})
 	return row, database.MapError("get bank_account", err)
 }
 
 func (r bankAccountRepository) List(ctx context.Context, q httpx.ListQuery) ([]sqlc.GetBankAccountByUUIDRow, int64, error) {
+	scope := crud.ScopeClientID(ctx)
 	investorID, err := database.FilterRefID(ctx, r.tx, "investor", "investor_uuid", q.Text("investor_uuid"))
 	if err != nil {
 		return nil, 0, err
@@ -57,11 +58,11 @@ func (r bankAccountRepository) List(ctx context.Context, q httpx.ListQuery) ([]s
 		return nil, 0, err
 	}
 	qs := r.tx.Queries(ctx)
-	rows, err := qs.ListBankAccount(ctx, sqlc.ListBankAccountParams{Q: q.Like("q"), InvestorID: investorID, MarketingAgentID: marketingAgentID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
+	rows, err := qs.ListBankAccount(ctx, sqlc.ListBankAccountParams{ScopeClientID: scope, Q: q.Like("q"), InvestorID: investorID, MarketingAgentID: marketingAgentID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
 	if err != nil {
 		return nil, 0, database.MapError("list bank_account", err)
 	}
-	total, err := qs.CountBankAccount(ctx, sqlc.CountBankAccountParams{Q: q.Like("q"), InvestorID: investorID, MarketingAgentID: marketingAgentID})
+	total, err := qs.CountBankAccount(ctx, sqlc.CountBankAccountParams{ScopeClientID: scope, Q: q.Like("q"), InvestorID: investorID, MarketingAgentID: marketingAgentID})
 	if err != nil {
 		return nil, 0, database.MapError("count bank_account", err)
 	}

@@ -85,6 +85,14 @@ SET email = sqlc.arg('email'), first_name = sqlc.narg('first_name'), description
 WHERE uuid = sqlc.arg('uuid') AND updated_at = sqlc.arg('expected_updated_at') AND deleted_at IS NULL
 RETURNING id, updated_at;
 
+-- name: UpdateOwnProfile :one
+-- Self-service profile (PUT /me): only the fields a user may change on their
+-- own account; role, status, client and supervisor stay with administrators.
+UPDATE app_user
+SET email = sqlc.arg('email'), first_name = sqlc.narg('first_name'), updated_by = sqlc.arg('actor')
+WHERE id = sqlc.arg('id') AND updated_at = sqlc.arg('expected_updated_at') AND deleted_at IS NULL
+RETURNING updated_at;
+
 -- name: SoftDeleteUser :one
 UPDATE app_user
 SET deleted_at = now(), deleted_by = sqlc.arg('actor')

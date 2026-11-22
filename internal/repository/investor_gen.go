@@ -29,6 +29,7 @@ type investorRefs struct {
 	countryID          *int64
 	investorCategoryID *int64
 	provinceID         *int64
+	clientID           *int64
 }
 
 // resolve turns *_uuid fields into internal ids (FOR SHARE inside the transaction).
@@ -47,15 +48,19 @@ func (r investorRepository) resolve(ctx context.Context, req dto.InvestorRequest
 	if refs.provinceID, err = database.RefID(ctx, r.tx, "province", req.ProvinceUUID, "province_uuid"); err != nil {
 		return refs, err
 	}
+	if refs.clientID, err = database.RefID(ctx, r.tx, "client", req.ClientUUID, "client_uuid"); err != nil {
+		return refs, err
+	}
 	return refs, nil
 }
 
 func (r investorRepository) Get(ctx context.Context, id uuid.UUID) (sqlc.GetInvestorByUUIDRow, error) {
-	row, err := r.tx.Queries(ctx).GetInvestorByUUID(ctx, id)
+	row, err := r.tx.Queries(ctx).GetInvestorByUUID(ctx, sqlc.GetInvestorByUUIDParams{Uuid: id, ScopeClientID: crud.ScopeClientID(ctx)})
 	return row, database.MapError("get investor", err)
 }
 
 func (r investorRepository) List(ctx context.Context, q httpx.ListQuery) ([]sqlc.GetInvestorByUUIDRow, int64, error) {
+	scope := crud.ScopeClientID(ctx)
 	cityID, err := database.FilterRefID(ctx, r.tx, "city", "city_uuid", q.Text("city_uuid"))
 	if err != nil {
 		return nil, 0, err
@@ -72,12 +77,16 @@ func (r investorRepository) List(ctx context.Context, q httpx.ListQuery) ([]sqlc
 	if err != nil {
 		return nil, 0, err
 	}
+	clientID, err := database.FilterRefID(ctx, r.tx, "client", "client_uuid", q.Text("client_uuid"))
+	if err != nil {
+		return nil, 0, err
+	}
 	qs := r.tx.Queries(ctx)
-	rows, err := qs.ListInvestor(ctx, sqlc.ListInvestorParams{Q: q.Like("q"), CityID: cityID, CountryID: countryID, InvestorCategoryID: investorCategoryID, ProvinceID: provinceID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
+	rows, err := qs.ListInvestor(ctx, sqlc.ListInvestorParams{ScopeClientID: scope, Q: q.Like("q"), CityID: cityID, CountryID: countryID, InvestorCategoryID: investorCategoryID, ProvinceID: provinceID, ClientID: clientID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
 	if err != nil {
 		return nil, 0, database.MapError("list investor", err)
 	}
-	total, err := qs.CountInvestor(ctx, sqlc.CountInvestorParams{Q: q.Like("q"), CityID: cityID, CountryID: countryID, InvestorCategoryID: investorCategoryID, ProvinceID: provinceID})
+	total, err := qs.CountInvestor(ctx, sqlc.CountInvestorParams{ScopeClientID: scope, Q: q.Like("q"), CityID: cityID, CountryID: countryID, InvestorCategoryID: investorCategoryID, ProvinceID: provinceID, ClientID: clientID})
 	if err != nil {
 		return nil, 0, database.MapError("count investor", err)
 	}
@@ -118,6 +127,7 @@ func (r investorRepository) Create(ctx context.Context, req dto.InvestorRequest,
 		CorrespondingAddressPostalCode: crud.Text(req.CorrespondingAddressPostalCode),
 		IdentityNumber:                 crud.Text(req.IdentityNumber),
 		MarketingAgentCode:             crud.Text(req.MarketingAgentCode),
+		ClientID:                       refs.clientID,
 		Actor:                          &actor,
 	})
 	return id, database.MapError("create investor", err)
@@ -152,6 +162,7 @@ func (r investorRepository) Update(ctx context.Context, id uuid.UUID, req dto.In
 		CorrespondingAddressPostalCode: crud.Text(req.CorrespondingAddressPostalCode),
 		IdentityNumber:                 crud.Text(req.IdentityNumber),
 		MarketingAgentCode:             crud.Text(req.MarketingAgentCode),
+		ClientID:                       refs.clientID,
 		Actor:                          &actor,
 		Uuid:                           id,
 		ExpectedUpdatedAt:              expected,

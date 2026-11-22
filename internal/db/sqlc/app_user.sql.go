@@ -674,6 +674,36 @@ func (q *Queries) SoftDeleteUser(ctx context.Context, arg SoftDeleteUserParams) 
 	return id, err
 }
 
+const updateOwnProfile = `-- name: UpdateOwnProfile :one
+UPDATE app_user
+SET email = $1, first_name = $2, updated_by = $3
+WHERE id = $4 AND updated_at = $5 AND deleted_at IS NULL
+RETURNING updated_at
+`
+
+type UpdateOwnProfileParams struct {
+	Email             *string
+	FirstName         *string
+	Actor             *string
+	ID                int64
+	ExpectedUpdatedAt time.Time
+}
+
+// Self-service profile (PUT /me): only the fields a user may change on their
+// own account; role, status, client and supervisor stay with administrators.
+func (q *Queries) UpdateOwnProfile(ctx context.Context, arg UpdateOwnProfileParams) (time.Time, error) {
+	row := q.db.QueryRow(ctx, updateOwnProfile,
+		arg.Email,
+		arg.FirstName,
+		arg.Actor,
+		arg.ID,
+		arg.ExpectedUpdatedAt,
+	)
+	var updated_at time.Time
+	err := row.Scan(&updated_at)
+	return updated_at, err
+}
+
 const updateUser = `-- name: UpdateUser :one
 UPDATE app_user
 SET email = $1, first_name = $2, description = $3,

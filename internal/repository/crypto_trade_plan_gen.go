@@ -27,6 +27,7 @@ func NewCryptoTradePlanRepository(tx *database.TxManager) CryptoTradePlanReposit
 type cryptoTradePlanRefs struct {
 	cryptoExchangeID *int64
 	cryptoID         *int64
+	clientID         *int64
 }
 
 // resolve turns *_uuid fields into internal ids (FOR SHARE inside the transaction).
@@ -39,15 +40,19 @@ func (r cryptoTradePlanRepository) resolve(ctx context.Context, req dto.CryptoTr
 	if refs.cryptoID, err = database.RefID(ctx, r.tx, "crypto", req.CryptoUUID, "crypto_uuid"); err != nil {
 		return refs, err
 	}
+	if refs.clientID, err = database.RefID(ctx, r.tx, "client", req.ClientUUID, "client_uuid"); err != nil {
+		return refs, err
+	}
 	return refs, nil
 }
 
 func (r cryptoTradePlanRepository) Get(ctx context.Context, id uuid.UUID) (sqlc.GetCryptoTradePlanByUUIDRow, error) {
-	row, err := r.tx.Queries(ctx).GetCryptoTradePlanByUUID(ctx, id)
+	row, err := r.tx.Queries(ctx).GetCryptoTradePlanByUUID(ctx, sqlc.GetCryptoTradePlanByUUIDParams{Uuid: id, ScopeClientID: crud.ScopeClientID(ctx)})
 	return row, database.MapError("get crypto_trade_plan", err)
 }
 
 func (r cryptoTradePlanRepository) List(ctx context.Context, q httpx.ListQuery) ([]sqlc.GetCryptoTradePlanByUUIDRow, int64, error) {
+	scope := crud.ScopeClientID(ctx)
 	cryptoExchangeID, err := database.FilterRefID(ctx, r.tx, "crypto_exchange", "crypto_exchange_uuid", q.Text("crypto_exchange_uuid"))
 	if err != nil {
 		return nil, 0, err
@@ -56,12 +61,16 @@ func (r cryptoTradePlanRepository) List(ctx context.Context, q httpx.ListQuery) 
 	if err != nil {
 		return nil, 0, err
 	}
+	clientID, err := database.FilterRefID(ctx, r.tx, "client", "client_uuid", q.Text("client_uuid"))
+	if err != nil {
+		return nil, 0, err
+	}
 	qs := r.tx.Queries(ctx)
-	rows, err := qs.ListCryptoTradePlan(ctx, sqlc.ListCryptoTradePlanParams{CryptoExchangeID: cryptoExchangeID, CryptoID: cryptoID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
+	rows, err := qs.ListCryptoTradePlan(ctx, sqlc.ListCryptoTradePlanParams{ScopeClientID: scope, CryptoExchangeID: cryptoExchangeID, CryptoID: cryptoID, ClientID: clientID, Sort: q.Sort, Limit: q.Page.Limit(), Offset: q.Page.Offset()})
 	if err != nil {
 		return nil, 0, database.MapError("list crypto_trade_plan", err)
 	}
-	total, err := qs.CountCryptoTradePlan(ctx, sqlc.CountCryptoTradePlanParams{CryptoExchangeID: cryptoExchangeID, CryptoID: cryptoID})
+	total, err := qs.CountCryptoTradePlan(ctx, sqlc.CountCryptoTradePlanParams{ScopeClientID: scope, CryptoExchangeID: cryptoExchangeID, CryptoID: cryptoID, ClientID: clientID})
 	if err != nil {
 		return nil, 0, database.MapError("count crypto_trade_plan", err)
 	}
@@ -84,6 +93,7 @@ func (r cryptoTradePlanRepository) Create(ctx context.Context, req dto.CryptoTra
 		Status:           crud.Text(req.Status),
 		CryptoExchangeID: refs.cryptoExchangeID,
 		CryptoID:         refs.cryptoID,
+		ClientID:         refs.clientID,
 		Actor:            &actor,
 	})
 	return id, database.MapError("create crypto_trade_plan", err)
@@ -100,6 +110,7 @@ func (r cryptoTradePlanRepository) Update(ctx context.Context, id uuid.UUID, req
 		Status:            crud.Text(req.Status),
 		CryptoExchangeID:  refs.cryptoExchangeID,
 		CryptoID:          refs.cryptoID,
+		ClientID:          refs.clientID,
 		Actor:             &actor,
 		Uuid:              id,
 		ExpectedUpdatedAt: expected,
