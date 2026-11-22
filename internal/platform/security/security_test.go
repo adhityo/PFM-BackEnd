@@ -40,7 +40,7 @@ func TestJWTSignVerify(t *testing.T) {
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
 	s := NewJWTSigner(priv, "pfm", "pfm-api", 15*time.Minute)
 	uid := uuid.New()
-	tok, _, err := s.Sign(uid, "ADMIN", nil)
+	tok, _, err := s.Sign(uid, uuid.New(), "ADMIN", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestJWTSignVerify(t *testing.T) {
 
 	// Expired token.
 	s.now = func() time.Time { return time.Now().Add(-time.Hour) }
-	old, _, _ := s.Sign(uid, "ADMIN", nil)
+	old, _, _ := s.Sign(uid, uuid.New(), "ADMIN", nil)
 	s.now = time.Now
 	if _, err := s.Verify(old); err == nil {
 		t.Fatal("expired token accepted")
@@ -59,7 +59,7 @@ func TestJWTSignVerify(t *testing.T) {
 
 	// Wrong audience.
 	other := NewJWTSigner(priv, "pfm", "other", 15*time.Minute)
-	tokOther, _, _ := other.Sign(uid, "ADMIN", nil)
+	tokOther, _, _ := other.Sign(uid, uuid.New(), "ADMIN", nil)
 	if _, err := s.Verify(tokOther); err == nil {
 		t.Fatal("token for another audience accepted")
 	}
@@ -75,7 +75,7 @@ func TestJWTSignVerify(t *testing.T) {
 
 	// Different key.
 	_, priv2, _ := ed25519.GenerateKey(rand.Reader)
-	forged, _, _ := NewJWTSigner(priv2, "pfm", "pfm-api", time.Minute).Sign(uid, "ADMIN", nil)
+	forged, _, _ := NewJWTSigner(priv2, "pfm", "pfm-api", time.Minute).Sign(uid, uuid.New(), "ADMIN", nil)
 	if _, err := s.Verify(forged); err == nil {
 		t.Fatal("token signed by another key accepted")
 	}

@@ -175,7 +175,7 @@ func TestPensionPayoutsAndUnits(t *testing.T) {
 	tr := e.create(admin, "/tax-reports", map[string]any{"member_uuid": retired["uuid"], "tax_report_number": "TR-2"})
 
 	gen := func(month int) resp {
-		return e.do("POST", "/api/v1/benefit-payout-batches/generate", admin, map[string]any{"year": 2026, "month": month})
+		return e.do("POST", "/api/v1/benefit-payout-batches/generate", admin, map[string]any{"client_uuid": ca, "year": 2026, "month": month})
 	}
 	batch := e.expect(gen(11), 201, "generate payout").data()
 	if batch["batch_number"] != "01/PAYMENT/11/2026" || batch["total_beneficiaries"] != float64(2) ||
@@ -219,7 +219,7 @@ func TestPensionPayoutsAndUnits(t *testing.T) {
 		t.Fatalf("payout lines after pay = %s", got)
 	}
 	e.act(admin, bPath, "cancel", 409)
-	codes, ids := e.generateConcurrently(admin, "/benefit-payout-batches/generate", map[string]any{"year": 2026, "month": 12}, 6)
+	codes, ids := e.generateConcurrently(admin, "/benefit-payout-batches/generate", map[string]any{"client_uuid": ca, "year": 2026, "month": 12}, 6)
 	if codes[201] != 1 || codes[200] != 5 || len(ids) != 1 {
 		t.Fatalf("concurrent payout generate: codes=%v ids=%v", codes, ids)
 	}

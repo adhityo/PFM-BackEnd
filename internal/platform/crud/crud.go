@@ -51,10 +51,13 @@ type Nested struct {
 
 // Resource describes one writable CRUD endpoint family backed by a table.
 type Resource[Row, Req, Resp any] struct {
-	Table       string // permission prefix and audit entity
-	Label       string
-	Module      string // permission catalog group (cmd/scaffold module)
-	Path        string
+	Table  string // permission prefix and audit entity
+	Label  string
+	Module string // permission catalog group (cmd/scaffold module)
+	Path   string
+	// Shared marks data used by every client (no tenant scope): only global
+	// actors may write it, so one client cannot change another's data.
+	Shared      bool
 	Sorts       []string // sortable fields; "-" variants are added automatically
 	DefaultSort string
 	Filters     []string // allowed query parameters besides page/per_page/sort

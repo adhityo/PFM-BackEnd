@@ -17,6 +17,9 @@ import (
 type AccessClaims struct {
 	Role       string `json:"role,omitempty"`
 	ClientUUID string `json:"client_uuid,omitempty"`
+	// SessionID is the refresh token family the token was issued for; the
+	// token is rejected once that session is revoked.
+	SessionID string `json:"sid"`
 	jwt.RegisteredClaims
 }
 
@@ -60,12 +63,13 @@ func NewJWTSigner(priv ed25519.PrivateKey, issuer, audience string, ttl time.Dur
 // TTL returns the access token lifetime.
 func (s *JWTSigner) TTL() time.Duration { return s.ttl }
 
-// Sign issues an access token for the given user.
-func (s *JWTSigner) Sign(userUUID uuid.UUID, role string, clientUUID *uuid.UUID) (string, time.Time, error) {
+// Sign issues an access token for the given user and session.
+func (s *JWTSigner) Sign(userUUID, sessionID uuid.UUID, role string, clientUUID *uuid.UUID) (string, time.Time, error) {
 	now := s.now()
 	exp := now.Add(s.ttl)
 	claims := AccessClaims{
-		Role: role,
+		Role:      role,
+		SessionID: sessionID.String(),
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   userUUID.String(),
 			Issuer:    s.issuer,
@@ -103,6 +107,9 @@ func (s *JWTSigner) Verify(token string) (*AccessClaims, error) {
 	}
 	if _, err := uuid.Parse(claims.Subject); err != nil {
 		return nil, errors.New("subject tidak valid")
+	}
+	if _, err := uuid.Parse(claims.SessionID); err != nil {
+		return nil, errors.New("sesi tidak valid")
 	}
 	return claims, nil
 }

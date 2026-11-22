@@ -134,6 +134,9 @@ func (s *ActionService) Create(ctx context.Context, in dto.ActionRequest) (model
 	if err != nil {
 		return model.Action{}, err
 	}
+	if err := requireGlobal(actor, "katalog permission"); err != nil {
+		return model.Action{}, err
+	}
 	var out model.Action
 	err = s.tx.WithinTx(ctx, func(ctx context.Context) error {
 		out, err = s.actions.Create(ctx, actionInput(in, actor))
@@ -152,6 +155,9 @@ func (s *ActionService) Create(ctx context.Context, in dto.ActionRequest) (model
 func (s *ActionService) Update(ctx context.Context, id uuid.UUID, in dto.ActionRequest, expected time.Time) (model.Action, error) {
 	actor, err := auth.MustActor(ctx)
 	if err != nil {
+		return model.Action{}, err
+	}
+	if err := requireGlobal(actor, "katalog permission"); err != nil {
 		return model.Action{}, err
 	}
 	var out model.Action
@@ -188,6 +194,9 @@ func (s *ActionService) Update(ctx context.Context, id uuid.UUID, in dto.ActionR
 func (s *ActionService) Delete(ctx context.Context, id uuid.UUID, expected time.Time) error {
 	actor, err := auth.MustActor(ctx)
 	if err != nil {
+		return err
+	}
+	if err := requireGlobal(actor, "katalog permission"); err != nil {
 		return err
 	}
 	err = s.tx.WithinTx(ctx, func(ctx context.Context) error {

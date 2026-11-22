@@ -5,6 +5,10 @@ const (
 	scopeViaBond           = "(SELECT sb.client_id FROM bond sb WHERE sb.id = t.bond_id)"
 	scopeViaBondTrade      = "(SELECT sb.client_id FROM bond sb JOIN bond_trade x ON x.bond_id = sb.id WHERE x.id = t.bond_trade_id)"
 	scopeViaCouponSchedule = "(SELECT sb.client_id FROM bond sb JOIN bond_coupon_schedule x ON x.bond_id = sb.id WHERE x.id = t.bond_coupon_schedule_id)"
+	scopeViaInvestor       = "(SELECT si.client_id FROM investor si WHERE si.id = t.investor_id)"
+	scopeViaAgent          = "(SELECT sa.client_id FROM marketing_agent sa WHERE sa.id = t.marketing_agent_id)"
+	// A bank account belongs to exactly one investor or marketing agent.
+	scopeViaAccountOwner = "COALESCE(" + scopeViaInvestor + ", " + scopeViaAgent + ")"
 )
 
 var (
@@ -53,17 +57,19 @@ func init() {
 			Snapshot: map[string]SnapFK{"bond_name": {FKColumn: "bond_id", RefColumn: "bond_name"}},
 			Validate: map[string]string{"bond_number_template": "number_template", "coupon_rate": pct}},
 
-		{Table: "investor", Label: "investor", Required: []string{"investor_name"}, AfterWrite: "assignInvestorNumber",
+		{Table: "investor", Label: "investor", Scope: "t.client_id", Required: []string{"investor_name", "client_id"},
+			Check: "checkInvestor", AfterWrite: "assignInvestorNumber",
 			Search: []string{"investor_name", "investor_number"},
 			Sorts:  []string{"investor_number", "investor_name"}, DefaultSort: "-created_at",
 			ReadOnly: []string{"investor_number", "investor_number_counter", "investor_unique_number", "is_synchronized", "synchronize_notes"},
 			PII:      investorPII,
 			Validate: map[string]string{"email": "email", "npwp": "npwp", "mobile_phone": "phone_id"}},
-		{Table: "investor_data_history", Label: "perubahan data investor", Kind: "read", NestedUnder: []string{"investor_id"},
-			EnumMap: map[string]map[int16]string{"approval_status": approvalStatus},
+		{Table: "investor_data_history", Label: "perubahan data investor", Kind: "read", Scope: scopeViaInvestor,
+			NestedUnder: []string{"investor_id"},
+			EnumMap:     map[string]map[int16]string{"approval_status": approvalStatus},
 			PII: append(append([]string{}, investorPII...), "previous_identity_number", "previous_npwp",
 				"previous_bank_account_number", "previous_mobile_phone")},
-		{Table: "marketing_agent", Label: "agen pemasaran", Required: []string{"marketing_agent_name"},
+		{Table: "marketing_agent", Label: "agen pemasaran", Scope: "t.client_id", Required: []string{"marketing_agent_name", "client_id"},
 			Check: "checkMarketingAgent", AfterWrite: "assignAgentNumber",
 			Search: []string{"marketing_agent_name", "marketing_agent_number"},
 			Sorts:  []string{"marketing_agent_number", "marketing_agent_name"}, DefaultSort: "-created_at",
@@ -74,11 +80,12 @@ func init() {
 			},
 			PII:      agentPII,
 			Validate: map[string]string{"email": "email", "npwp": "npwp", "handphone": "phone_id"}},
-		{Table: "marketing_agent_data_history", Label: "perubahan data agen", Kind: "read", NestedUnder: []string{"marketing_agent_id"},
-			EnumMap: map[string]map[int16]string{"approval_status": approvalStatus},
+		{Table: "marketing_agent_data_history", Label: "perubahan data agen", Kind: "read", Scope: scopeViaAgent,
+			NestedUnder: []string{"marketing_agent_id"},
+			EnumMap:     map[string]map[int16]string{"approval_status": approvalStatus},
 			PII: append(append([]string{}, agentPII...), "previous_identity_number", "previous_npwp", "previous_handphone",
 				"previous_birthdate")},
-		{Table: "bank_account", Label: "rekening bank", NestedUnder: []string{"investor_id", "marketing_agent_id"},
+		{Table: "bank_account", Label: "rekening bank", Scope: scopeViaAccountOwner, NestedUnder: []string{"investor_id", "marketing_agent_id"},
 			Required: []string{"bank_account_name", "bank_account_number", "bank_name"}, Check: "checkBankAccount",
 			PII: []string{"bank_account_number"}, Validate: map[string]string{"bank_account_number": "numeric"}},
 

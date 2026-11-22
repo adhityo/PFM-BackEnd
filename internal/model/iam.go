@@ -218,12 +218,14 @@ type ActivityLog struct {
 	LogTitle       *string
 	RoleCode       *string
 	Username       *string
+	ClientUUID     *uuid.UUID
 }
 
 // ActivityLogFilter holds list filters for the activity log.
 type ActivityLogFilter struct {
-	Username  *string
-	LogAction *string
-	From      *time.Time
-	To        *time.Time
+	ScopeClientUUID *uuid.UUID // tenant filter: nil = global access
+	Username        *string
+	LogAction       *string
+	From            *time.Time
+	To              *time.Time
 }

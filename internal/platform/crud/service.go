@@ -81,7 +81,18 @@ func (s *service[Row, Req, Resp]) record(ctx context.Context, action string, id 
 		Description: desc, Route: route})
 }
 
-var errOutOfScope = apperr.Forbidden("data berada di luar scope client Anda")
+var (
+	errOutOfScope = apperr.Forbidden("data berada di luar scope client Anda")
+	errSharedData = apperr.Forbidden("data ini dipakai bersama semua client; hanya pengguna global yang dapat mengubahnya")
+)
+
+// writable rejects writes to shared data by actors bound to a client.
+func (s *service[Row, Req, Resp]) writable(ctx context.Context) error {
+	if a, ok := auth.ActorFrom(ctx); ok && s.res.Shared && a.ScopeClientID() != nil {
+		return errSharedData
+	}
+	return nil
+}
 
 // visible re-reads a written row through the scoped store. A scoped actor
 // must be able to see what it wrote; otherwise the write is rolled back.
@@ -96,6 +107,9 @@ func (s *service[Row, Req, Resp]) visible(ctx context.Context, id uuid.UUID) (Ro
 // insert runs the create pipeline inside an existing transaction.
 func (s *service[Row, Req, Resp]) insert(ctx context.Context, req Req, actor string) (Row, error) {
 	var zero Row
+	if err := s.writable(ctx); err != nil {
+		return zero, err
+	}
 	if s.res.Check != nil {
 		if err := s.res.Check(ctx, &req, nil); err != nil {
 			return zero, err
@@ -166,6 +180,10 @@ func (s *service[Row, Req, Resp]) update(ctx context.Context, id uuid.UUID, req 
 		var zero Row
 		return zero, err
 	}
+	if err := s.writable(ctx); err != nil {
+		var zero Row
+		return zero, err
+	}
 	var out Row
 	err = s.tx.WithinTx(ctx, func(ctx context.Context) error {
 		if _, err := database.LockForUpdate(ctx, s.tx, s.res.Table, id); err != nil {
@@ -211,6 +229,9 @@ func (s *service[Row, Req, Resp]) update(ctx context.Context, id uuid.UUID, req 
 func (s *service[Row, Req, Resp]) delete(ctx context.Context, id uuid.UUID, expected time.Time) error {
 	actor, err := auth.MustActor(ctx)
 	if err != nil {
+		return err
+	}
+	if err := s.writable(ctx); err != nil {
 		return err
 	}
 	return s.tx.WithinTx(ctx, func(ctx context.Context) error {

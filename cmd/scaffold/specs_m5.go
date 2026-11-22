@@ -49,7 +49,7 @@ func init() {
 			Required: []string{"member_id", "dependant_name"}, PII: dependantPII,
 			Validate: map[string]string{"email": "email", "npwp": "npwp", "handphone": "phone_id", "pension_benefit_value": "dgte=0"}},
 		{Table: "tax_report", Label: "bukti potong pajak", Scope: scopeViaMember, NestedUnder: []string{"member_id", "dependant_id"},
-			Required: []string{"member_id", "tax_report_number"}, Check: "checkTaxReport",
+			Required: []string{"member_id", "tax_report_number"}, Check: "checkTaxReport", PII: []string{"beneficiary_tax_number"},
 			Sorts: []string{"tax_report_number"}, DefaultSort: "-created_at"},
 
 		{Table: "member_portfolio", Label: "rekening unit peserta", Scope: scopeViaMember,
@@ -91,8 +91,9 @@ func init() {
 			Validate: withPeriod(map[string]string{"payment_nominal": "dgte=0", "percentage": pct,
 				"self_payment_nominal": "dgte=0", "allowance_payment_nominal": "dgte=0"})},
 
-		{Table: "benefit_payout_batch", Label: "batch pembayaran manfaat", Required: []string{"year", "month"},
-			Enum: map[string][]string{"payout_batch_status": payoutStatus},
+		{Table: "benefit_payout_batch", Label: "batch pembayaran manfaat", Scope: "t.client_id",
+			Required: []string{"client_id", "year", "month"},
+			Enum:     map[string][]string{"payout_batch_status": payoutStatus},
 			ReadOnly: []string{"batch_number", "benefit_payout_total", "total_beneficiaries", "value_description",
 				"payout_generated_date", "payout_approval_date", "approval_description"},
 			Check: "checkPayoutBatch", CheckDelete: "checkPayoutBatchDelete", AfterWrite: "refreshPayoutBatch",

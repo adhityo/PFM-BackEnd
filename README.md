@@ -225,7 +225,8 @@ Permission berformat `<resource>:<verb>` (mis. `bond:read`, `bond_trade:approve`
 ## Menambah resource CRUD
 
 1. Tambah spec di `cmd/scaffold/specs_*.go`: kolom wajib/read-only, snapshot, `Check`/`AfterWrite` hook, nested,
-   `Kind: "read"`, `Import`, `Scope` (ekspresi SQL ke `client_id`).
+   `Kind: "read"`, `Import`, `Scope` (ekspresi SQL ke `client_id`). Resource tanpa `Scope` dianggap data bersama
+   (`Shared`): hanya pengguna global (tanpa client) yang boleh menulisnya.
 2. `make scaffold module=<module>` (butuh DB ter-migrate di `SCAFFOLD_DATABASE_URL`): menulis
    `dto/`, `repository/`, `service/<tabel>_gen.go` dan `service/resources_<module>_gen.go`.
 3. Daftarkan sekali di `crudResources()` pada `router/router.go`.
@@ -237,4 +238,18 @@ Permission berformat `<resource>:<verb>` (mis. `bond:read`, `bond_trade:approve`
 - Empat database dengan user terpisah (lihat di atas). Jalankan worker dengan user `pfm_worker`/`pfm_log_writer`, bukan user API.
 - Dump legacy berisi data pribadi dan hash password: jangan simpan di repo. `secrets/` dan `.env` masuk `.gitignore`.
 - Rate limiter memakai memori proses; untuk lebih dari satu instance, pindahkan storage limiter ke Redis (PRD §5.1).
+  Tebakan password per username tetap dibatasi lockout akun (`LOGIN_MAX_ATTEMPTS`).
+- **Isolasi client.** Investor, agen pemasar, rekening bank mereka, placement, aset properti, rencana trading kripto,
+  dan batch manfaat milik satu client (migrasi 00134). Rujukan harus dari client yang sama: subscription dan fee agen
+  memakai investor/agen dari client penerbit obligasi; rencana kripto dari client portofolio. Client pada investor,
+  agen, rencana kripto, dan batch tidak dapat dipindah. Log aktivitas, role, permission, dan konfigurasi: user milik
+  client hanya melihat log client-nya; role, permission, konfigurasi, dan data bersama hanya diubah user global; role
+  ADMIN hanya oleh ADMIN.
+- **File** dibuka oleh pengunggah, oleh user yang boleh membaca data pemilik file (permission `<tabel>:read` + scope
+  client), atau oleh user global ber-permission `file_object:read`.
+- **Sesi.** Access token membawa `sid` (family refresh token) dan langsung ditolak setelah logout, logout-all, ganti
+  password, reset oleh admin, atau deteksi reuse.
+- **Kunci admin** (`/users/{uuid}/lock`) hanya dibuka lewat `/unlock`; lupa password dan reset tidak membukanya.
+- **Maker-checker**: penyetuju tidak boleh pembuat maupun pengubah terakhir data (untuk batch manfaat: juga pengubah
+  baris).
 - Unggahan PDF dicek secara heuristik (tanpa dekompresi stream); pasang ClamAV sebelum production (PRD §8.4).

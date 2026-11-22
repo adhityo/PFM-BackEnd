@@ -13,10 +13,11 @@ import (
 	"pfm-backend/internal/platform/security"
 )
 
-// ActorLoader resolves the current state of a user from the database so that
-// deleted, locked or re-assigned users lose access immediately.
+// ActorLoader resolves the current state of a user and session from the
+// database so that deleted, locked or re-assigned users and ended sessions
+// lose access immediately.
 type ActorLoader interface {
-	LoadActor(ctx context.Context, userUUID uuid.UUID) (Actor, error)
+	LoadActor(ctx context.Context, userUUID, sessionID uuid.UUID) (Actor, error)
 }
 
 // PermissionResolver returns the permission set of a role; ADMIN holds the
@@ -55,7 +56,8 @@ func (a *Authenticator) Middleware() fiber.Handler {
 			return apperr.Unauthenticated("token akses tidak valid atau kedaluwarsa")
 		}
 		userUUID, _ := uuid.Parse(claims.Subject)
-		actor, err := a.users.LoadActor(c.Context(), userUUID)
+		sessionID, _ := uuid.Parse(claims.SessionID)
+		actor, err := a.users.LoadActor(c.Context(), userUUID, sessionID)
 		if err != nil {
 			if e, ok := apperr.As(err); ok && (e.Kind == apperr.KindNotFound || e.Kind == apperr.KindUnauthenticated) {
 				return apperr.Unauthenticated("akun tidak aktif")

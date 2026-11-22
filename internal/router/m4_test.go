@@ -88,11 +88,11 @@ func TestBondSubscriptionAndCoupons(t *testing.T) {
 	}
 
 	inv := e.create(admin, "/investors", map[string]any{"investor_name": "Budi Santoso", "identity_number": "3171012345678901",
-		"mobile_phone": "081234567890"})
+		"mobile_phone": "081234567890", "client_uuid": ca})
 	if want := fmt.Sprintf("INV%d00001", time.Now().UTC().Year()); inv["investor_number"] != want {
 		t.Fatalf("investor number = %v, want %s", inv["investor_number"], want)
 	}
-	inv2 := e.create(admin, "/investors", map[string]any{"investor_name": "Siti"})
+	inv2 := e.create(admin, "/investors", map[string]any{"investor_name": "Siti", "client_uuid": ca})
 	acc := e.create(admin, "/bank-accounts", map[string]any{"bank_account_name": "Budi Santoso", "bank_account_number": "1234567890",
 		"bank_name": "BCA", "investor_uuid": inv["uuid"]})
 	acc2 := e.create(admin, "/bank-accounts", map[string]any{"bank_account_name": "Siti", "bank_account_number": "5555000011",
@@ -229,7 +229,7 @@ func TestBondSubscriptionAndCoupons(t *testing.T) {
 	}
 
 	// Agent fee: payment proof required, paid fees are frozen.
-	agent := e.create(admin, "/marketing-agents", map[string]any{"marketing_agent_name": "Agen Satu", "handphone": "081211112222"})
+	agent := e.create(admin, "/marketing-agents", map[string]any{"marketing_agent_name": "Agen Satu", "handphone": "081211112222", "client_uuid": ca})
 	if agent["marketing_agent_number"] != "AGT00001" {
 		t.Fatalf("agent number = %v", agent["marketing_agent_number"])
 	}
@@ -251,7 +251,8 @@ func TestBondSubscriptionAndCoupons(t *testing.T) {
 
 	// Change requests (maker-checker) for investor and agent data.
 	crPath := "/api/v1/investors/" + inv["uuid"].(string) + "/change-requests"
-	change := map[string]any{"investor_name": "Budi Santoso Wijaya", "identity_number": "3171012345678901", "mobile_phone": "081298765432"}
+	change := map[string]any{"investor_name": "Budi Santoso Wijaya", "identity_number": "3171012345678901", "mobile_phone": "081298765432",
+		"client_uuid": ca}
 	cr := e.expect(e.do("POST", crPath, admin, change), 201, "investor change request").data()
 	if cr["approval_status"] != "pending" || cr["investor_name"] != "Budi Santoso Wijaya" || cr["previous_investor_name"] != "Budi Santoso" {
 		t.Fatalf("change request: %v", cr)
@@ -269,9 +270,10 @@ func TestBondSubscriptionAndCoupons(t *testing.T) {
 		t.Fatalf("investor after approval: %v", invNow)
 	}
 	// A request is stale once the investor is edited directly; it can only be rejected.
-	cr2 := e.expect(e.do("POST", crPath, admin, map[string]any{"investor_name": "Nama Lama"}), 201, "second request").data()
+	cr2 := e.expect(e.do("POST", crPath, admin, map[string]any{"investor_name": "Nama Lama", "client_uuid": ca}), 201, "second request").data()
 	invPath := "/investors/" + inv["uuid"].(string)
-	e.expect(e.do("PUT", "/api/v1"+invPath, admin, map[string]any{"investor_name": "Budi S. Wijaya"}, "If-Match", e.etag(admin, invPath)), 200, "direct edit")
+	e.expect(e.do("PUT", "/api/v1"+invPath, admin, map[string]any{"investor_name": "Budi S. Wijaya", "client_uuid": ca},
+		"If-Match", e.etag(admin, invPath)), 200, "direct edit")
 	cr2Act := "/api/v1/investor-data-histories/" + cr2["uuid"].(string)
 	e.expect(e.do("POST", cr2Act+"/approve", checker, nil), 409, "approve stale request")
 	if s := e.expect(e.do("POST", cr2Act+"/reject", checker, nil), 200, "reject").data()["approval_status"]; s != "rejected" {
@@ -290,8 +292,9 @@ func TestBondSubscriptionAndCoupons(t *testing.T) {
 func TestBondSupportingResources(t *testing.T) {
 	e := setup(t)
 	admin, _ := e.login("admin", adminPassword)
+	cl := e.create(admin, "/clients", map[string]any{"client_name": "Emiten C", "client_code": "EC"})["uuid"].(string)
 	bond := e.create(admin, "/bonds", map[string]any{"bond_name": "Obligasi B", "bond_code": "BND9", "issuance_date": "2026-01-01",
-		"maturity_date": "2026-12-31", "coupon": "9", "coupon_payment_periode": 180, "bond_price": "100"})
+		"maturity_date": "2026-12-31", "coupon": "9", "coupon_payment_periode": 180, "bond_price": "100", "client_uuid": cl})
 	bondPath := "/bonds/" + bond["uuid"].(string)
 
 	// Ratings: the latest rating becomes bond.rating_id and is snapshotted with the price.
@@ -318,7 +321,7 @@ func TestBondSupportingResources(t *testing.T) {
 	e.create(admin, "/bond-periode-distributions", map[string]any{"bond_uuid": bond["uuid"], "bond_periode_name": "Tahap 1"})
 	e.act(admin, bondPath, "generate-coupon-schedule", 200)
 	e.act(admin, bondPath, "offer", 200)
-	inv := e.create(admin, "/investors", map[string]any{"investor_name": "Andi"})
+	inv := e.create(admin, "/investors", map[string]any{"investor_name": "Andi", "client_uuid": cl})
 	tr := e.create(admin, "/bond-trades", map[string]any{"bond_uuid": bond["uuid"], "investor_uuid": inv["uuid"],
 		"nominal": "10000000", "trade_date": "2026-01-15", "bond_periode_option_uuid": opt["uuid"]})
 	checker := e.userWith(admin, "BOND-CHK", "checker", "Approver-Pass-1", "", "bond_trade:read", "bond_trade:approve")

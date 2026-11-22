@@ -61,6 +61,9 @@ func (s *RoleService) Create(ctx context.Context, in dto.RoleRequest) (model.Rol
 	if err != nil {
 		return model.Role{}, err
 	}
+	if err := requireGlobal(actor, "role"); err != nil {
+		return model.Role{}, err
+	}
 	var out model.Role
 	err = s.tx.WithinTx(ctx, func(ctx context.Context) error {
 		out, err = s.roles.Create(ctx, roleInput(in, actor))
@@ -76,6 +79,9 @@ func (s *RoleService) Create(ctx context.Context, in dto.RoleRequest) (model.Rol
 func (s *RoleService) Update(ctx context.Context, id uuid.UUID, in dto.RoleRequest, expected time.Time) (model.Role, error) {
 	actor, err := auth.MustActor(ctx)
 	if err != nil {
+		return model.Role{}, err
+	}
+	if err := requireGlobal(actor, "role"); err != nil {
 		return model.Role{}, err
 	}
 	var out model.Role
@@ -108,6 +114,9 @@ func (s *RoleService) Delete(ctx context.Context, id uuid.UUID, expected time.Ti
 	if err != nil {
 		return err
 	}
+	if err := requireGlobal(actor, "role"); err != nil {
+		return err
+	}
 	return s.tx.WithinTx(ctx, func(ctx context.Context) error {
 		cur, err := s.roles.GetByUUIDForUpdate(ctx, id)
 		if err != nil {
@@ -138,6 +147,11 @@ func (s *RoleService) Delete(ctx context.Context, id uuid.UUID, expected time.Ti
 // guardRole: ADMIN is protected elsewhere; other roles may only be managed by
 // actors holding every permission of the role (anti-escalation).
 func (s *RoleService) guardRole(ctx context.Context, actor auth.Actor, role model.Role) error {
+	// The ADMIN role holds every permission implicitly (no role_action rows), so
+	// requireCovers alone would let anyone with role:update edit it.
+	if role.RoleCode == auth.RoleAdmin && !actor.IsAdmin() {
+		return apperr.Forbidden("hanya ADMIN yang dapat mengelola role ADMIN")
+	}
 	return requireCovers(ctx, s.roles, actor, role.ID, "tidak dapat mengelola role yang memiliki permission di luar milik Anda")
 }
 
@@ -154,6 +168,9 @@ func (s *RoleService) Actions(ctx context.Context, id uuid.UUID) (model.Role, []
 func (s *RoleService) ReplaceActions(ctx context.Context, id uuid.UUID, in dto.RoleActionsRequest, expected time.Time) (model.Role, []model.Action, error) {
 	actor, err := auth.MustActor(ctx)
 	if err != nil {
+		return model.Role{}, nil, err
+	}
+	if err := requireGlobal(actor, "role"); err != nil {
 		return model.Role{}, nil, err
 	}
 	ids := make([]uuid.UUID, 0, len(in.ActionUUIDs))

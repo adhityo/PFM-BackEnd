@@ -173,6 +173,7 @@ func build(d Deps) (*fiber.App, *auth.Router) {
 	fileSvc := service.NewFileService(docs, repository.NewFileObjectRepository(docs), d.Images, d.Docs, docRec, d.Log, cfg.S3PresignTTL)
 	configSvc := service.NewConfigurationService(tx, repository.NewConfigurationRepository(tx), fileSvc, rec)
 	deps := service.Deps{TX: tx, Security: sec, Files: fileSvc}
+	fileSvc.UseOwners(tx, service.FileOwners(deps))
 
 	app.Get("/healthz", func(c fiber.Ctx) error { return c.JSON(fiber.Map{"status": "ok"}) })
 	app.Get("/readyz", readiness(d))
@@ -183,7 +184,7 @@ func build(d Deps) (*fiber.App, *auth.Router) {
 		Expiration:   time.Minute,
 		LimitReached: func(fiber.Ctx) error { return fiber.ErrTooManyRequests },
 	})
-	authn := auth.NewAuthenticator(d.Signer, service.NewActorLoader(users, clients), permCache)
+	authn := auth.NewAuthenticator(d.Signer, service.NewActorLoader(users, repository.NewRefreshTokenRepository(sec), clients), permCache)
 	api := auth.NewRouter(app.Group("/api/v1"), authn.Middleware(), Catalog())
 
 	handler.NewAuthHandler(v, authSvc).Register(api, authLimiter)

@@ -18,7 +18,8 @@ import (
 	"pfm-backend/internal/repository"
 )
 
-// lockForever is used for administrative locks.
+// lockForever is used for administrative locks. Queries treat locked_until
+// >= 9999-01-01 as such a lock: setting a password or forgot-password never lifts it.
 var lockForever = time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC)
 
 // UserService manages app_user (PRD §10.5: app_user is MASTER + actions).

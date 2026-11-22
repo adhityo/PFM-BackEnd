@@ -76,6 +76,7 @@ func (r *Recorder) RecordAs(ctx context.Context, actor auth.Actor, e Entry) erro
 		RoleCode:       nonEmpty(actor.RoleCode),
 		Username:       nonEmpty(username),
 		Source:         r.source,
+		ClientUuid:     actor.ClientUUID, // lets client-bound users read their client's log only
 	})
 	if err != nil {
 		return fmt.Errorf("insert audit_outbox: %w", err)

@@ -1271,7 +1271,7 @@ Kolom `action_query` **tidak** berisi SQL mentah; isinya route dan method.
 
 ## Lampiran A — Urutan Migrasi per Tabel
 
-133 file migrasi dalam 6 folder: `shared/` (1, fungsi bersama), `outbox/` (2), `core/` (116), `security/` (7), `log/` (2), dan `document/` (5). Isinya: 1 init, 120 tabel legacy, 2 tabel baru, migrasi pendukung M2–M5, outbox audit (00128), kolom `source` log (00129), metadata katalog permission (00130), antrean email (00131), waktu terbit kunci aktivasi (00132) dan view valuasi `portfolio_holding` (00133). Kolom "Bergantung pada" berisi tabel yang di-referensikan FK di database yang sama, dan nomornya selalu lebih kecil. Referensi ke database lain ditandai *(UUID, pfm_x)* dan tidak memakai FK.
+136 file migrasi dalam 6 folder: `shared/` (1, fungsi bersama), `outbox/` (3), `core/` (117), `security/` (7), `log/` (3), dan `document/` (5). Isinya: 1 init, 120 tabel legacy, 2 tabel baru, migrasi pendukung M2–M5, outbox audit (00128), kolom `source` log (00129), metadata katalog permission (00130), antrean email (00131), waktu terbit kunci aktivasi (00132), view valuasi `portfolio_holding` (00133), serta isolasi data per client (00134–00136). Kolom "Bergantung pada" berisi tabel yang di-referensikan FK di database yang sama, dan nomornya selalu lebih kecil. Referensi ke database lain ditandai *(UUID, pfm_x)* dan tidak memakai FK.
 
 | No | File migrasi | Tabel | Modul | Bergantung pada |
 |---|---|---|---|---|
@@ -1408,6 +1408,9 @@ Kolom `action_query` **tidak** berisi SQL mentah; isinya route dan method.
 | 00131 | `outbox/00131_create_mail_outbox.sql` | `mail_outbox` | mail | — |
 | 00132 | `security/00132_app_user_activation_issued_at.sql` | kolom `app_user.activation_key_issued_at` | iam | app_user |
 | 00133 | `core/00133_create_portfolio_holding_view.sql` | view `portfolio_holding` (kepemilikan aktif + valuasi semua kelas aset) | portfolio | stock_portfolio, mutual_fund_portfolio, crypto_portfolio, bond_portfolio, deposito_portfolio, stock, mutual_fund, crypto, bond, deposito, stock_trade, crypto_trade |
+| 00134 | `core/00134_client_scope.sql` | kolom `client_id` di `investor`, `marketing_agent`, `placement`, `property_asset`, `crypto_trade_plan`, `benefit_payout_batch`; unique periode batch per client | bond, portfolio, pension | client, investor, marketing_agent, placement, property_asset, crypto_trade_plan, benefit_payout_batch |
+| 00135 | `outbox/00135_audit_outbox_client.sql` | kolom `audit_outbox.client_uuid` | audit | audit_outbox |
+| 00136 | `log/00136_activity_log_client.sql` | kolom `activity_log.client_uuid` + index | audit | activity_log |
 
 
 ## Lampiran B — DDL PostgreSQL Lengkap

@@ -60,7 +60,7 @@ var errInvalidCredentials = apperr.Unauthenticated("username atau password salah
 func (s *AuthService) clientActor(ci ClientInfo, c *model.Credential) auth.Actor {
 	a := auth.Actor{IP: ci.IP, UserAgent: ci.UserAgent, RequestID: ci.RequestID, Username: "anonymous"}
 	if c != nil {
-		a.UserID, a.UserUUID, a.Username, a.RoleCode = c.ID, c.UUID, c.Username, c.RoleCode
+		a.UserID, a.UserUUID, a.Username, a.RoleCode, a.ClientUUID = c.ID, c.UUID, c.Username, c.RoleCode, c.ClientUUID
 	}
 	return a
 }
@@ -132,7 +132,7 @@ func (s *AuthService) issue(ctx context.Context, cred model.Credential, family u
 	if err != nil {
 		return dto.TokenResponse{}, 0, err
 	}
-	access, _, err := s.signer.Sign(cred.UUID, cred.RoleCode, cred.ClientUUID)
+	access, _, err := s.signer.Sign(cred.UUID, family, cred.RoleCode, cred.ClientUUID)
 	if err != nil {
 		return dto.TokenResponse{}, 0, err
 	}

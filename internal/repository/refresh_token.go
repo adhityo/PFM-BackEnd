@@ -17,6 +17,12 @@ type RefreshTokenRepository interface {
 	Revoke(ctx context.Context, id int64, replacedBy *int64) error
 	RevokeFamily(ctx context.Context, family uuid.UUID) error
 	RevokeAllForUser(ctx context.Context, userID int64) error
+	SessionActive(ctx context.Context, userID int64, family uuid.UUID) (bool, error)
+}
+
+func (r *refreshTokenRepository) SessionActive(ctx context.Context, userID int64, family uuid.UUID) (bool, error) {
+	ok, err := r.tx.Queries(ctx).SessionActive(ctx, sqlc.SessionActiveParams{FamilyID: family, UserID: userID})
+	return ok, database.MapError("session active", err)
 }
 
 type refreshTokenRepository struct{ tx *database.TxManager }

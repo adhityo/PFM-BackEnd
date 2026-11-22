@@ -95,8 +95,8 @@ func m2Cases() []m2Case {
 		{"portfolio", "/portfolios", "portfolio_name", b(map[string]any{"portfolio_name": "Top Fund", "portfolio_code": "TOPF",
 			"client_uuid": "$client", "investment_manager_uuid": "$investment_manager", "portfolio_status": "active"})},
 		{"property_asset", "/property-assets", "property_asset_name", b(map[string]any{"property_asset_name": "Ruko", "property_asset_code": "RK1",
-			"property_asset_type_uuid": "$property_asset_type", "purchase_value": "5000000000"})},
-		{"crypto_trade_plan", "/crypto-trade-plans", "crypto_pair_symbol", b(map[string]any{"crypto_uuid": "$crypto",
+			"client_uuid": "$client", "property_asset_type_uuid": "$property_asset_type", "purchase_value": "5000000000"})},
+		{"crypto_trade_plan", "/crypto-trade-plans", "crypto_pair_symbol", b(map[string]any{"client_uuid": "$client", "crypto_uuid": "$crypto",
 			"crypto_exchange_uuid": "$crypto_exchange", "crypto_pair_symbol": "BTC/IDR"})},
 		{"portfolio_bank", "/portfolio-banks", "account_name", b(map[string]any{"portfolio_uuid": "$portfolio", "bank_uuid": "$bank",
 			"account_number": "0330010185", "account_name": "PT Sumber Energi"})},
@@ -109,7 +109,7 @@ func m2Cases() []m2Case {
 		{"portfolio_note", "/portfolio-notes", "note_subject", b(map[string]any{"portfolio_uuid": "$portfolio", "note_subject": "Rapat komite", "notes": "Catatan"})},
 		{"asset_class_finance_account", "/asset-class-finance-accounts", "sell_account_uuid", b(map[string]any{"portfolio_uuid": "$portfolio",
 			"asset_class_uuid": "$asset_class", "buy_account_uuid": "$finance_account"})},
-		{"placement", "/placements", "placement_subject", b(map[string]any{"placement_number": "PL-001", "placement_subject": "Penempatan",
+		{"placement", "/placements", "placement_subject", b(map[string]any{"client_uuid": "$client", "placement_number": "PL-001", "placement_subject": "Penempatan",
 			"placement_value": "1000000", "start_date": "2026-01-01", "end_date": "2026-12-31", "investment_manager_uuid": "$investment_manager"})},
 		{"deposito_portfolio", "/deposito-portfolios", "net_interest_rate", b(map[string]any{"deposito_uuid": "$deposito", "portfolio_uuid": "$portfolio",
 			"total_deposito_allocation": "500000000", "portfolio_start_date": "2026-01-01", "tenor": 3, "net_interest_rate": "5"})},
@@ -308,8 +308,9 @@ func TestPortfolioTenantScope(t *testing.T) {
 func TestPlacementDetailsAndDepositoRollover(t *testing.T) {
 	e := setup(t)
 	admin, _ := e.login("admin", adminPassword)
+	cl := e.create(admin, "/clients", map[string]any{"client_name": "Client P", "client_code": "CP"})["uuid"].(string)
 	pl := e.create(admin, "/placements", map[string]any{"placement_number": "PL-9", "placement_subject": "Penempatan",
-		"placement_value": "1000000", "start_date": "2026-01-01", "end_date": "2026-12-31"})["uuid"].(string)
+		"client_uuid": cl, "placement_value": "1000000", "start_date": "2026-01-01", "end_date": "2026-12-31"})["uuid"].(string)
 	detPath := "/api/v1/placements/" + pl + "/details"
 	tag := e.expect(e.do("GET", detPath, admin, nil), 200, "details").header.Get("ETag")
 	item := func(date, value string) map[string]any {

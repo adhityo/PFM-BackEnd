@@ -54,7 +54,7 @@ func (s *Shipper) shipBatch(ctx context.Context, src *database.TxManager) (int, 
 				if err := q.ShipActivityLog(ctx, sqlc.ShipActivityLogParams{Uuid: r.Uuid, ActionQuery: r.ActionQuery,
 					IpAddress: r.IpAddress, LogAction: r.LogAction, LogDescription: r.LogDescription,
 					LogSessionCode: r.LogSessionCode, LogTime: &r.LogTime, LogTitle: r.LogTitle, RoleCode: r.RoleCode,
-					Username: r.Username, Source: &r.Source}); err != nil {
+					Username: r.Username, Source: &r.Source, ClientUuid: r.ClientUuid}); err != nil {
 					return err
 				}
 			}

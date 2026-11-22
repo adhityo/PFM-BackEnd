@@ -12,7 +12,7 @@ import (
 
 // ActivityLogRepository reads activity_log.
 type ActivityLogRepository interface {
-	GetByUUID(ctx context.Context, id uuid.UUID) (model.ActivityLog, error)
+	GetByUUID(ctx context.Context, id uuid.UUID, scope *uuid.UUID) (model.ActivityLog, error)
 	List(ctx context.Context, f model.ActivityLogFilter, p model.Paging) ([]model.ActivityLog, int64, error)
 }
 
@@ -25,11 +25,11 @@ func NewActivityLogRepository(tx *database.TxManager) ActivityLogRepository {
 func toActivityLog(a sqlc.ActivityLog) model.ActivityLog {
 	return model.ActivityLog{UUID: a.Uuid, ActionQuery: a.ActionQuery, IPAddress: a.IpAddress, LogAction: a.LogAction,
 		LogDescription: a.LogDescription, LogSessionCode: a.LogSessionCode, LogTime: a.LogTime, LogTitle: a.LogTitle,
-		RoleCode: a.RoleCode, Username: a.Username}
+		RoleCode: a.RoleCode, Username: a.Username, ClientUUID: a.ClientUuid}
 }
 
-func (r *activityLogRepository) GetByUUID(ctx context.Context, id uuid.UUID) (model.ActivityLog, error) {
-	row, err := r.tx.Queries(ctx).GetActivityLogByUUID(ctx, id)
+func (r *activityLogRepository) GetByUUID(ctx context.Context, id uuid.UUID, scope *uuid.UUID) (model.ActivityLog, error) {
+	row, err := r.tx.Queries(ctx).GetActivityLogByUUID(ctx, sqlc.GetActivityLogByUUIDParams{Uuid: id, ScopeClientUuid: scope})
 	if err != nil {
 		return model.ActivityLog{}, database.MapError("get activity log", err)
 	}
@@ -39,11 +39,12 @@ func (r *activityLogRepository) GetByUUID(ctx context.Context, id uuid.UUID) (mo
 func (r *activityLogRepository) List(ctx context.Context, f model.ActivityLogFilter, p model.Paging) ([]model.ActivityLog, int64, error) {
 	q := r.tx.Queries(ctx)
 	rows, err := q.ListActivityLogs(ctx, sqlc.ListActivityLogsParams{Username: f.Username, LogAction: f.LogAction,
-		From: f.From, To: f.To, Sort: p.Sort, Limit: p.Limit, Offset: p.Offset})
+		From: f.From, To: f.To, ScopeClientUuid: f.ScopeClientUUID, Sort: p.Sort, Limit: p.Limit, Offset: p.Offset})
 	if err != nil {
 		return nil, 0, database.MapError("list activity logs", err)
 	}
-	total, err := q.CountActivityLogs(ctx, sqlc.CountActivityLogsParams{Username: f.Username, LogAction: f.LogAction, From: f.From, To: f.To})
+	total, err := q.CountActivityLogs(ctx, sqlc.CountActivityLogsParams{Username: f.Username, LogAction: f.LogAction, From: f.From, To: f.To,
+		ScopeClientUuid: f.ScopeClientUUID})
 	if err != nil {
 		return nil, 0, database.MapError("count activity logs", err)
 	}
