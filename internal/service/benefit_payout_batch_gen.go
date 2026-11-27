@@ -20,7 +20,7 @@ func BenefitPayoutBatchResource(d Deps) crud.Resource[sqlc.GetBenefitPayoutBatch
 		Path:        "/benefit-payout-batches",
 		Sorts:       []string{"batch_number", "created_at"},
 		DefaultSort: "-created_at",
-		Filters:     []string{"q"},
+		Filters:     []string{"q", "client_uuid"},
 		Store:       repository.NewBenefitPayoutBatchRepository(d.TX),
 		Response:    dto.BenefitPayoutBatchFromRow,
 		Check: func(ctx context.Context, req *dto.BenefitPayoutBatchRequest, cur *sqlc.GetBenefitPayoutBatchByUUIDRow) error {

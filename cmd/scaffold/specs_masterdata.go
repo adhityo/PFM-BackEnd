@@ -4,7 +4,7 @@ package main
 // singleton and is written by hand.
 var moduleSpecs = map[string][]*Spec{
 	"masterdata": {
-		{Table: "asset_class", Label: "kelas aset", Check: "checkAssetClass"},
+		{Table: "asset_class", Label: "kelas aset", Check: "checkAssetClass", CheckDelete: "checkAssetClassDelete"},
 		{Table: "bank_class", Label: "kelas bank"},
 		{Table: "bank", Label: "bank", NestedUnder: []string{"bank_class_id"},
 			Validate: map[string]string{"bank_swift_code": "bic", "bank_clearing_code": "numeric"}},
@@ -42,6 +42,6 @@ var moduleSpecs = map[string][]*Spec{
 			Validate: map[string]string{"start_quartile_range": "dgte=0", "end_quartile_range": "dgte=0"}},
 		{Table: "stock_type", Label: "tipe saham"},
 		{Table: "tax_rate", Label: "tarif pajak"},
-		{Table: "trade_type", Label: "tipe transaksi"},
+		{Table: "trade_type", Label: "tipe transaksi", Check: "checkTradeType", CheckDelete: "checkTradeTypeDelete"},
 	},
 }

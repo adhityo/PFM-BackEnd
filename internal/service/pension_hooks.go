@@ -330,6 +330,9 @@ func checkPayoutBatch(_ context.Context, _ Deps, req *dto.BenefitPayoutBatchRequ
 	if i32(cur.Year) != i32(req.Year) || i32(cur.Month) != i32(req.Month) {
 		return apperr.Conflict("periode batch payout tidak dapat diubah")
 	}
+	if cur.ClientUuid == nil || cur.ClientUuid.String() != req.ClientUUID {
+		return apperr.Conflict("client batch payout tidak dapat diubah")
+	}
 	return nil
 }
 
@@ -389,16 +392,23 @@ func checkMemberPayout(ctx context.Context, d Deps, req *dto.MemberBenefitPayout
 	if err != nil {
 		return err
 	}
-	st, err := q.GetPayoutBatchStatus(ctx, *batchID)
+	batch, err := q.GetPayoutBatchState(ctx, *batchID)
 	if err != nil {
 		return database.MapError("payout batch", err)
 	}
-	if statusOf(st) != PayoutDraft {
+	if statusOf(batch.PayoutBatchStatus) != PayoutDraft {
 		return apperr.Invalid("benefit_payout_batch_uuid", "status", "baris hanya dapat ditambah ke batch payout draft")
 	}
 	memberID, err := database.RefID(ctx, d.TX, "member", req.MemberUUID, "member_uuid")
 	if err != nil {
 		return err
+	}
+	memberClient, err := q.GetMemberClientID(ctx, *memberID)
+	if err != nil {
+		return database.MapError("member client", err)
+	}
+	if !sameID(memberClient, batch.ClientID) {
+		return apperr.Invalid("member_uuid", "same_client", "peserta harus milik client yang sama dengan batch payout")
 	}
 	if err := ownedBy(ctx, d, "dependant", req.DependantUUID, "dependant_uuid", memberID, q.GetDependantMemberID,
 		"tanggungan bukan milik peserta ini"); err != nil {
@@ -412,11 +422,11 @@ func checkMemberPayoutDelete(ctx context.Context, d Deps, cur *sqlc.GetMemberBen
 	if cur.BenefitPayoutBatchID == nil {
 		return nil
 	}
-	st, err := d.TX.Queries(ctx).GetPayoutBatchStatus(ctx, *cur.BenefitPayoutBatchID)
+	batch, err := d.TX.Queries(ctx).GetPayoutBatchState(ctx, *cur.BenefitPayoutBatchID)
 	if err != nil {
 		return database.MapError("payout batch", err)
 	}
-	if statusOf(st) != PayoutDraft {
+	if statusOf(batch.PayoutBatchStatus) != PayoutDraft {
 		return apperr.Conflict("baris pada batch payout yang sudah disetujui tidak dapat diubah")
 	}
 	return nil

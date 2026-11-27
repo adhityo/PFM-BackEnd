@@ -18,6 +18,7 @@ func MutualFundHistoryResource(d Deps) crud.Resource[sqlc.GetMutualFundHistoryBy
 		Label:       "NAV reksa dana",
 		Module:      "market",
 		Path:        "/mutual-fund-histories",
+		Shared:      true,
 		Sorts:       []string{"closing_date", "created_at"},
 		DefaultSort: "-closing_date",
 		Filters:     []string{"mutual_fund_uuid"},

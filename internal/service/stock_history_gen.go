@@ -18,6 +18,7 @@ func StockHistoryResource(d Deps) crud.Resource[sqlc.GetStockHistoryByUUIDRow, d
 		Label:       "harga saham",
 		Module:      "market",
 		Path:        "/stock-histories",
+		Shared:      true,
 		Sorts:       []string{"closing_date", "created_at"},
 		DefaultSort: "-closing_date",
 		Filters:     []string{"stock_uuid", "stock_type_uuid", "stock_fundamental_history_uuid"},

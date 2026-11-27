@@ -29,8 +29,7 @@ func m2Parents(e *env, token string) map[string]string {
 	mk("bank_class", "/bank-classes", map[string]any{"bank_class_name": "BUMN", "bank_class_code": "BUMN"})
 	mk("bank", "/banks", map[string]any{"bank_name": "Bank Mandiri", "bank_class_uuid": p["bank_class"]})
 	mk("mutual_fund_category", "/mutual-fund-categories", map[string]any{"mutual_fund_category_name": "Saham", "mutual_fund_category_code": "EQ"})
-	mk("trade_type", "/trade-types", map[string]any{"trade_type_name": "Beli", "trade_type_code": "BUY"})
-	mk("asset_class", "/asset-classes", map[string]any{"asset_class_name": "Saham", "asset_class_code": "STOCK"})
+	p["trade_type"], p["asset_class"] = e.systemID("trade_type", "BUY"), e.systemID("asset_class", "STOCK")
 	mk("stock_size_classification", "/stock-size-classifications", map[string]any{
 		"stock_size_classification_name": "Big Cap", "stock_size_classification_code": "BIG"})
 	mk("property_asset_type", "/property-asset-types", map[string]any{"property_asset_type_name": "Tanah", "property_asset_type_code": "LAND"})

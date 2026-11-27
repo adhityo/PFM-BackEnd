@@ -8,6 +8,7 @@ import (
 	"pfm-backend/internal/db/sqlc"
 	"pfm-backend/internal/dto"
 	"pfm-backend/internal/platform/crud"
+	"pfm-backend/internal/platform/security"
 	"pfm-backend/internal/repository"
 )
 
@@ -29,6 +30,9 @@ func TaxReportResource(d Deps) crud.Resource[sqlc.GetTaxReportByUUIDRow, dto.Tax
 		},
 		Check: func(ctx context.Context, req *dto.TaxReportRequest, cur *sqlc.GetTaxReportByUUIDRow) error {
 			return checkTaxReport(ctx, d, req, cur)
+		},
+		Mask: func(_ context.Context, r *dto.TaxReportResponse) {
+			r.BeneficiaryTaxNumber = security.MaskPII(r.BeneficiaryTaxNumber, false)
 		},
 	}
 }

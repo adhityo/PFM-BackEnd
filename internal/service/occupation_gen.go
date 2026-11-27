@@ -16,6 +16,7 @@ func OccupationResource(d Deps) crud.Resource[sqlc.GetOccupationByUUIDRow, dto.O
 		Label:       "pekerjaan",
 		Module:      "masterdata",
 		Path:        "/occupations",
+		Shared:      true,
 		Sorts:       []string{"occupation_code", "occupation_name", "created_at"},
 		DefaultSort: "occupation_code",
 		Filters:     []string{"q"},

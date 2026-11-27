@@ -18,6 +18,7 @@ func AssetClassResource(d Deps) crud.Resource[sqlc.GetAssetClassByUUIDRow, dto.A
 		Label:       "kelas aset",
 		Module:      "masterdata",
 		Path:        "/asset-classes",
+		Shared:      true,
 		Sorts:       []string{"asset_class_code", "asset_class_name", "created_at"},
 		DefaultSort: "asset_class_code",
 		Filters:     []string{"q", "parent_asset_class_uuid"},
@@ -25,6 +26,9 @@ func AssetClassResource(d Deps) crud.Resource[sqlc.GetAssetClassByUUIDRow, dto.A
 		Response:    dto.AssetClassFromRow,
 		Check: func(ctx context.Context, req *dto.AssetClassRequest, cur *sqlc.GetAssetClassByUUIDRow) error {
 			return checkAssetClass(ctx, d, req, cur)
+		},
+		CheckDelete: func(ctx context.Context, cur *sqlc.GetAssetClassByUUIDRow) error {
+			return checkAssetClassDelete(ctx, d, cur)
 		},
 	}
 }

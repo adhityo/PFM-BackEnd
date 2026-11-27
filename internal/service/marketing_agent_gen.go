@@ -21,7 +21,7 @@ func MarketingAgentResource(d Deps) crud.Resource[sqlc.GetMarketingAgentByUUIDRo
 		Path:        "/marketing-agents",
 		Sorts:       []string{"marketing_agent_number", "marketing_agent_name", "created_at"},
 		DefaultSort: "-created_at",
-		Filters:     []string{"q", "leader_agent_uuid"},
+		Filters:     []string{"q", "leader_agent_uuid", "client_uuid"},
 		Store:       repository.NewMarketingAgentRepository(d.TX),
 		Response:    dto.MarketingAgentFromRow,
 		Check: func(ctx context.Context, req *dto.MarketingAgentRequest, cur *sqlc.GetMarketingAgentByUUIDRow) error {

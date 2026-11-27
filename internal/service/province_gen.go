@@ -16,6 +16,7 @@ func ProvinceResource(d Deps) crud.Resource[sqlc.GetProvinceByUUIDRow, dto.Provi
 		Label:       "provinsi",
 		Module:      "masterdata",
 		Path:        "/provinces",
+		Shared:      true,
 		Sorts:       []string{"province_code", "province_name", "created_at"},
 		DefaultSort: "province_code",
 		Filters:     []string{"q", "country_uuid"},

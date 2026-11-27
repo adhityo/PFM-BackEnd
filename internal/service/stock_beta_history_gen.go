@@ -18,6 +18,7 @@ func StockBetaHistoryResource(d Deps) crud.Resource[sqlc.GetStockBetaHistoryByUU
 		Label:       "beta saham",
 		Module:      "market",
 		Path:        "/stock-beta-histories",
+		Shared:      true,
 		Sorts:       []string{"register_date", "created_at"},
 		DefaultSort: "-register_date",
 		Filters:     []string{"stock_uuid", "data_provider_uuid"},

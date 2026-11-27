@@ -16,6 +16,7 @@ func DocumentCategoryResource(d Deps) crud.Resource[sqlc.GetDocumentCategoryByUU
 		Label:       "kategori dokumen",
 		Module:      "masterdata",
 		Path:        "/document-categories",
+		Shared:      true,
 		Sorts:       []string{"document_category_code", "document_category_name", "created_at"},
 		DefaultSort: "document_category_code",
 		Filters:     []string{"q"},

@@ -59,7 +59,7 @@ migrate-down: ## Rollback satu migrasi: make migrate-down db=core
 	$(GO) run ./cmd/migrate -db $(db) down
 migrate-status: ## Status migrasi
 	$(GO) run ./cmd/migrate status
-seed: ## Sinkronkan katalog permission & role default
+seed: ## Sinkronkan katalog permission, role default, konfigurasi & kode sistem (trade type, kelas aset)
 	$(GO) run ./cmd/migrate seed
 seed-admin: ## Buat admin pertama (ADMIN_USERNAME, ADMIN_EMAIL, ADMIN_PASSWORD)
 	$(GO) run ./cmd/migrate seed-admin

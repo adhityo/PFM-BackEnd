@@ -16,6 +16,7 @@ func CryptoExchangeResource(d Deps) crud.Resource[sqlc.GetCryptoExchangeByUUIDRo
 		Label:       "exchange kripto",
 		Module:      "market",
 		Path:        "/crypto-exchanges",
+		Shared:      true,
 		Sorts:       []string{"crypto_exchange_code", "crypto_exchange_name", "created_at"},
 		DefaultSort: "crypto_exchange_code",
 		Filters:     []string{"q"},

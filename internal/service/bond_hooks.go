@@ -156,8 +156,27 @@ func checkMarketingAgent(ctx context.Context, d Deps, req *dto.MarketingAgentReq
 	var self *int64
 	if cur != nil {
 		self = &cur.ID
+		if err := clientUnchanged(cur.ClientUuid, req.ClientUUID); err != nil {
+			return err
+		}
 	}
-	return checkTreeParent(ctx, d, "marketing_agent", "leader_agent_id", "leader_agent_uuid", req.LeaderAgentUUID, self)
+	if err := checkTreeParent(ctx, d, "marketing_agent", "leader_agent_id", "leader_agent_uuid", req.LeaderAgentUUID, self); err != nil {
+		return err
+	}
+	client, err := database.RefID(ctx, d.TX, "client", req.ClientUUID, "client_uuid")
+	if err != nil {
+		return err
+	}
+	return sameClient(ctx, d, "marketing_agent", req.LeaderAgentUUID, "leader_agent_uuid", client,
+		"leader harus agen dari client yang sama")
+}
+
+// checkInvestor: the client of an investor is fixed once set.
+func checkInvestor(_ context.Context, _ Deps, req *dto.InvestorRequest, cur *sqlc.GetInvestorByUUIDRow) error {
+	if cur == nil {
+		return nil
+	}
+	return clientUnchanged(cur.ClientUuid, req.ClientUUID)
 }
 
 func assignAgentNumber(ctx context.Context, d Deps, before, after *sqlc.GetMarketingAgentByUUIDRow) error {
@@ -208,6 +227,18 @@ func checkBondTrade(ctx context.Context, d Deps, req *dto.BondTradeRequest, cur 
 	if nominal := crud.Decimal(req.Nominal); st.MinimumDenomination != nil && nominal != nil && nominal.LessThan(*st.MinimumDenomination) {
 		return apperr.Invalid("nominal", "min", "nominal di bawah denominasi minimum "+st.MinimumDenomination.String())
 	}
+	client, err := database.ClientOf(ctx, d.TX, "bond", *bondID)
+	if err != nil {
+		return err
+	}
+	if err := sameClient(ctx, d, "investor", req.InvestorUUID, "investor_uuid", client,
+		"investor harus milik client penerbit obligasi"); err != nil {
+		return err
+	}
+	if err := sameClient(ctx, d, "marketing_agent", req.MarketingAgentUUID, "marketing_agent_uuid", client,
+		"agen harus milik client penerbit obligasi"); err != nil {
+		return err
+	}
 	if req.BankAccountUUID != "" {
 		accID, err := database.RefID(ctx, d.TX, "bank_account", req.BankAccountUUID, "bank_account_uuid")
 		if err != nil {
@@ -250,13 +281,23 @@ func snapshotBondTrade(ctx context.Context, d Deps, before, after *sqlc.GetBondT
 	return database.MapError("snapshot bond trade", err)
 }
 
-func checkAgentFee(_ context.Context, _ Deps, _ *dto.AgentFeeTransactionRequest, cur *sqlc.GetAgentFeeTransactionByUUIDRow) error {
-	if cur != nil && statusOf(cur.Status) != 0 {
-		return apperr.Conflict("hanya fee agen draft yang dapat diubah")
+func checkAgentFee(ctx context.Context, d Deps, req *dto.AgentFeeTransactionRequest, cur *sqlc.GetAgentFeeTransactionByUUIDRow) error {
+	if cur != nil {
+		if err := checkAgentFeeDelete(ctx, d, cur); err != nil {
+			return err
+		}
 	}
-	return nil
+	client, err := clientOf(ctx, d, "bond", req.BondUUID, "bond_uuid")
+	if err != nil {
+		return err
+	}
+	return sameClient(ctx, d, "marketing_agent", req.MarketingAgentUUID, "marketing_agent_uuid", client,
+		"agen harus milik client penerbit obligasi")
 }
 
 func checkAgentFeeDelete(_ context.Context, _ Deps, cur *sqlc.GetAgentFeeTransactionByUUIDRow) error {
-	return checkAgentFee(context.Background(), Deps{}, nil, cur)
+	if statusOf(cur.Status) != 0 {
+		return apperr.Conflict("hanya fee agen draft yang dapat diubah")
+	}
+	return nil
 }

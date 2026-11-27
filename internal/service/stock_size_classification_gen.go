@@ -16,6 +16,7 @@ func StockSizeClassificationResource(d Deps) crud.Resource[sqlc.GetStockSizeClas
 		Label:       "klasifikasi ukuran saham",
 		Module:      "masterdata",
 		Path:        "/stock-size-classifications",
+		Shared:      true,
 		Sorts:       []string{"stock_size_classification_code", "stock_size_classification_name", "created_at"},
 		DefaultSort: "stock_size_classification_code",
 		Filters:     []string{"q"},

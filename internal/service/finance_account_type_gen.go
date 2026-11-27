@@ -16,6 +16,7 @@ func FinanceAccountTypeResource(d Deps) crud.Resource[sqlc.GetFinanceAccountType
 		Label:       "tipe akun keuangan",
 		Module:      "masterdata",
 		Path:        "/finance-account-types",
+		Shared:      true,
 		Sorts:       []string{"finance_account_type_name", "created_at"},
 		DefaultSort: "finance_account_type_name",
 		Filters:     []string{"q"},

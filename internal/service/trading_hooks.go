@@ -70,11 +70,26 @@ func cryptoDraft(status *string) error {
 	return nil
 }
 
-func checkCryptoTrade(_ context.Context, _ Deps, _ *dto.CryptoTradeRequest, cur *sqlc.GetCryptoTradeByUUIDRow) error {
+func checkCryptoTrade(ctx context.Context, d Deps, req *dto.CryptoTradeRequest, cur *sqlc.GetCryptoTradeByUUIDRow) error {
+	if cur != nil {
+		if err := cryptoDraft(cur.Status); err != nil {
+			return err
+		}
+	}
+	client, err := clientOf(ctx, d, "portfolio", req.PortfolioUUID, "portfolio_uuid")
+	if err != nil {
+		return err
+	}
+	return sameClient(ctx, d, "crypto_trade_plan", req.CryptoTradePlanUUID, "crypto_trade_plan_uuid", client,
+		"rencana trading harus milik client portofolio")
+}
+
+// checkCryptoTradePlan: the client of a trade plan is fixed once set.
+func checkCryptoTradePlan(_ context.Context, _ Deps, req *dto.CryptoTradePlanRequest, cur *sqlc.GetCryptoTradePlanByUUIDRow) error {
 	if cur == nil {
 		return nil
 	}
-	return cryptoDraft(cur.Status)
+	return clientUnchanged(cur.ClientUuid, req.ClientUUID)
 }
 
 func checkCryptoTradeDelete(_ context.Context, _ Deps, cur *sqlc.GetCryptoTradeByUUIDRow) error {

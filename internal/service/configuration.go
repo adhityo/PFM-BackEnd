@@ -41,6 +41,9 @@ func (s *ConfigurationService) Update(ctx context.Context, req dto.Configuration
 	if err != nil {
 		return sqlc.GetConfigurationRow{}, err
 	}
+	if err := requireGlobal(actor, "konfigurasi"); err != nil {
+		return sqlc.GetConfigurationRow{}, err
+	}
 	var out sqlc.GetConfigurationRow
 	err = s.tx.WithinTx(ctx, func(ctx context.Context) error {
 		id, updatedAt, err := s.repo.Lock(ctx)

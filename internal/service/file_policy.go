@@ -50,6 +50,16 @@ func (p UploadPolicy) allows(mime string) bool {
 // for use inside object keys.
 func purposeDir(purpose string) string { return strings.ReplaceAll(purpose, ".", "-") }
 
+// purposeOfKey returns the purpose an object key was uploaded for ("" if none).
+func purposeOfKey(key string) string {
+	for p := range UploadPolicies {
+		if KeyMatchesPurpose(key, p) {
+			return p
+		}
+	}
+	return ""
+}
+
 // KeyMatchesPurpose reports whether an object key was uploaded for purpose.
 func KeyMatchesPurpose(key, purpose string) bool {
 	p, ok := UploadPolicies[purpose]

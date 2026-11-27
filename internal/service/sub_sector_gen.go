@@ -16,6 +16,7 @@ func SubSectorResource(d Deps) crud.Resource[sqlc.GetSubSectorByUUIDRow, dto.Sub
 		Label:       "sub sektor",
 		Module:      "masterdata",
 		Path:        "/sub-sectors",
+		Shared:      true,
 		Sorts:       []string{"sub_sector_code", "sub_sector_name", "created_at"},
 		DefaultSort: "sub_sector_code",
 		Filters:     []string{"q", "sector_uuid"},

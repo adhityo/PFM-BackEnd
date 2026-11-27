@@ -16,6 +16,7 @@ func BrokerAPISettingResource(d Deps) crud.Resource[sqlc.GetBrokerApiSettingByUU
 		Label:       "setting API broker",
 		Module:      "market",
 		Path:        "/broker-api-settings",
+		Shared:      true,
 		Sorts:       []string{"broker_api_setting_name", "created_at"},
 		DefaultSort: "broker_api_setting_name",
 		Filters:     []string{"q", "broker_uuid"},

@@ -16,6 +16,7 @@ func CryptoListingExchangeResource(d Deps) crud.Resource[sqlc.GetCryptoListingEx
 		Label:       "listing exchange kripto",
 		Module:      "market",
 		Path:        "/crypto-listing-exchanges",
+		Shared:      true,
 		Sorts:       []string{"created_at"},
 		DefaultSort: "-created_at",
 		Filters:     []string{"crypto_exchange_uuid"},

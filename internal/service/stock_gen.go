@@ -18,6 +18,7 @@ func StockResource(d Deps) crud.Resource[sqlc.GetStockByUUIDRow, dto.StockReques
 		Label:       "saham",
 		Module:      "market",
 		Path:        "/stocks",
+		Shared:      true,
 		Sorts:       []string{"stock_code", "stock_name", "created_at"},
 		DefaultSort: "stock_code",
 		Filters:     []string{"q", "sector_uuid", "sub_sector_uuid", "stock_type_uuid"},

@@ -16,6 +16,7 @@ func RatingResource(d Deps) crud.Resource[sqlc.GetRatingByUUIDRow, dto.RatingReq
 		Label:       "rating",
 		Module:      "masterdata",
 		Path:        "/ratings",
+		Shared:      true,
 		Sorts:       []string{"rating_code", "rating_name", "created_at"},
 		DefaultSort: "rating_code",
 		Filters:     []string{"q", "rating_agency_uuid"},

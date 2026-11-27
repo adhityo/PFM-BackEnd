@@ -16,6 +16,7 @@ func PremiumPaymentTypeResource(d Deps) crud.Resource[sqlc.GetPremiumPaymentType
 		Label:       "tipe pembayaran iuran",
 		Module:      "masterdata",
 		Path:        "/premium-payment-types",
+		Shared:      true,
 		Sorts:       []string{"premium_payment_type_code", "premium_payment_type_name", "created_at"},
 		DefaultSort: "premium_payment_type_code",
 		Filters:     []string{"q"},

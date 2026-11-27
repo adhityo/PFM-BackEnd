@@ -18,7 +18,7 @@ make keys                     # kunci JWT Ed25519 -> secrets/jwt_ed25519.pem
 make dev-up                   # PostgreSQL 17 (4 database + role, deploy/postgres/roles.sql) + MinIO + Mailpit
 make migrate-up               # migrasi ke pfm_core, pfm_security, pfm_log, pfm_document (pfm_migrator)
 make db-grants                # hak akses minimum per database
-make seed                     # katalog permission & 7 role (security) + konfigurasi (core)
+make seed                     # katalog permission & 7 role (security) + konfigurasi & kode sistem (core)
 make seed-admin               # admin pertama dari ADMIN_USERNAME/EMAIL/PASSWORD
 make run                      # API (HTTP_ADDR di .env, default :8080); `go run ./cmd/api` juga membaca .env
 make dev                      # API dengan live reload (air) + worker (email & log audit); Ctrl+C menghentikan keduanya
@@ -87,6 +87,7 @@ Data dipisah agar kebocoran satu kredensial, dump, atau celah SQL injection tida
 |---|---|
 | `POST /api/v1/auth/login`, `/refresh`, `/logout`, `/activate` | Publik, rate limit 10/menit/IP |
 | `POST /api/v1/auth/logout-all`, `/change-password`, `GET /api/v1/me` | Butuh token |
+| `PUT /api/v1/me` | Ubah profil sendiri (`first_name`, `email`); `If-Match` dari `GET /me`; ganti email wajib `current_password` dan memberi tahu alamat lama |
 | `/api/v1/users` (+ `/reset-password`, `/lock`, `/unlock`) | CRUD, `If-Match` wajib untuk PUT/DELETE/aksi |
 | `/api/v1/roles` (+ `GET/PUT /{uuid}/actions`) | CRUD + set permission per role |
 | `/api/v1/actions`, `/api/v1/activity-logs` | Katalog permission, audit trail |
@@ -106,6 +107,11 @@ Data dipisah agar kebocoran satu kredensial, dump, atau celah SQL injection tida
   `/rating-agencies/{uuid}/ratings`, `/sectors/{uuid}/sub-sectors`.
 - Hapus ditolak (409) bila data masih dipakai baris aktif lain; `asset_class`/`sector` menolak induk yang membentuk siklus.
 - `GET/PUT /configuration`: singleton; counter penomoran read-only; `proxy_api_url` wajib https; logo QR via upload `configuration.qr_logo`.
+- **Kode sistem** diisi `make seed` (idempoten; nama yang sudah diubah tidak ditimpa): `trade_type` `BUY` (Beli),
+  `SELL` (Jual); `asset_class` `STOCK` (Saham), `MF-ASSET` (Reksa Dana), `CRYPTO` (Kripto), `BOND` (Obligasi),
+  `DEPOSITO` (Deposito). Trading, jurnal, mapping akun, dan valuasi bergantung pada kode ini, jadi mengubah kode
+  atau menghapus baris tersebut ditolak 409 oleh backend (nama dan field lain tetap bisa diubah). Penguncian di
+  frontend hanya tampilan; daftar kodenya ada di `service/system_codes.go`.
 
 ## Endpoint M2 (Instrumen Pasar & Portofolio)
 

@@ -16,6 +16,7 @@ func RatingAgencyResource(d Deps) crud.Resource[sqlc.GetRatingAgencyByUUIDRow, d
 		Label:       "lembaga pemeringkat",
 		Module:      "masterdata",
 		Path:        "/rating-agencies",
+		Shared:      true,
 		Sorts:       []string{"rating_agency_code", "rating_agency_name", "created_at"},
 		DefaultSort: "rating_agency_code",
 		Filters:     []string{"q"},

@@ -67,6 +67,18 @@ type env struct {
 	docs                      *fakeDocs
 }
 
+// systemID returns the uuid of a system row seeded by `migrate seed`
+// (trade_type or asset_class, looked up by code).
+func (e *env) systemID(table, code string) string {
+	e.t.Helper()
+	var id string
+	q := "SELECT uuid::text FROM " + table + " WHERE " + table + "_code = $1 AND deleted_at IS NULL"
+	if err := e.pool.QueryRow(context.Background(), q, code).Scan(&id); err != nil {
+		e.t.Fatal(table, code, err)
+	}
+	return id
+}
+
 // ship moves audit events from the outboxes into pfm_log, as the worker does.
 func (e *env) ship() {
 	e.t.Helper()
@@ -86,6 +98,9 @@ func setup(t *testing.T) *env {
 	ctx := context.Background()
 	tx := database.NewTxManager(pools.Security)
 	if err := service.SyncCatalog(ctx, tx, repository.NewActionRepository(tx), repository.NewRoleRepository(tx), Catalog()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.SeedSystemCodes(ctx, database.NewTxManager(pools.Core)); err != nil {
 		t.Fatal(err)
 	}
 	if err := repository.NewConfigurationRepository(database.NewTxManager(pools.Core)).Ensure(ctx); err != nil {

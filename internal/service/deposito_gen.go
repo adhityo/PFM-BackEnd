@@ -18,6 +18,7 @@ func DepositoResource(d Deps) crud.Resource[sqlc.GetDepositoByUUIDRow, dto.Depos
 		Label:       "deposito",
 		Module:      "market",
 		Path:        "/depositos",
+		Shared:      true,
 		Sorts:       []string{"deposito_code", "deposito_name", "created_at"},
 		DefaultSort: "deposito_code",
 		Filters:     []string{"q", "bank_uuid"},

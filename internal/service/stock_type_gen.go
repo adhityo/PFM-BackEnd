@@ -16,6 +16,7 @@ func StockTypeResource(d Deps) crud.Resource[sqlc.GetStockTypeByUUIDRow, dto.Sto
 		Label:       "tipe saham",
 		Module:      "masterdata",
 		Path:        "/stock-types",
+		Shared:      true,
 		Sorts:       []string{"stock_type_code", "stock_type_name", "created_at"},
 		DefaultSort: "stock_type_code",
 		Filters:     []string{"q"},

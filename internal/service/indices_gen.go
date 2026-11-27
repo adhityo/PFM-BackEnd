@@ -16,6 +16,7 @@ func IndicesResource(d Deps) crud.Resource[sqlc.GetIndicesByUUIDRow, dto.Indices
 		Label:       "indeks",
 		Module:      "market",
 		Path:        "/indices",
+		Shared:      true,
 		Sorts:       []string{"indices_code", "indices_name", "created_at"},
 		DefaultSort: "indices_code",
 		Filters:     []string{"q"},

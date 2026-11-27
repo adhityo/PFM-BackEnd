@@ -722,7 +722,7 @@ Legenda operasi: L = list, G = get, C = create, U = update, D = delete (soft).
 
 | Mig | Tabel | Base path `/api/v1/…` | Kelas | Operasi | Aturan khusus |
 |---|---|---|---|---|---|
-| 00005 | `asset_class` | `asset-classes` | MASTER | L G C U D | Tree (`parent_asset_class_id`); validasi tidak boleh siklus. |
+| 00005 | `asset_class` | `asset-classes` | MASTER | L G C U D | Tree (`parent_asset_class_id`); validasi tidak boleh siklus. Kode sistem `STOCK`, `MF-ASSET`, `CRYPTO`, `BOND`, `DEPOSITO` di-seed `migrate seed`; kodenya tidak dapat diubah dan barisnya tidak dapat dihapus (409). |
 | 00006 | `bank_class` | `bank-classes` | MASTER | L G C U D | — |
 | 00008 | `bond_periode_option` | `bond-periode-options` | MASTER | L G C U D | Template nomor sertifikat divalidasi placeholder-nya (`{bondCode}`, `{series}`, `{counter}`). |
 | 00009 | `bond_type` | `bond-types` | MASTER | L G C U D | — |
@@ -741,7 +741,7 @@ Legenda operasi: L = list, G = get, C = create, U = update, D = delete (soft).
 | 00030 | `stock_size_classification` | `stock-size-classifications` | MASTER | L G C U D | — |
 | 00031 | `stock_type` | `stock-types` | MASTER | L G C U D | — |
 | 00035 | `tax_rate` | `tax-rates` | MASTER | L G C U D | — |
-| 00036 | `trade_type` | `trade-types` | MASTER | L G C U D | — |
+| 00036 | `trade_type` | `trade-types` | MASTER | L G C U D | Kode sistem `BUY` (Beli) dan `SELL` (Jual) di-seed `migrate seed`; kodenya tidak dapat diubah dan barisnya tidak dapat dihapus (409). |
 | 00037 | `bank` | `banks` | MASTER | L G C U D | Filter `bank_class_uuid`. |
 | 00049 | `province` | `provinces` | MASTER | L G C U D | Filter `country_uuid`; nested `GET /countries/{uuid}/provinces`. |
 | 00050 | `rating` | `ratings` | MASTER | L G C U D | Filter `rating_agency_uuid`. |
@@ -900,7 +900,8 @@ Legenda operasi: L = list, G = get, C = create, U = update, D = delete (soft).
 | `POST` | `/api/v1/auth/logout-all` | Revoke semua sesi user |
 | `POST` | `/api/v1/auth/activate` | Aktivasi akun / set password pertama (activation key sekali pakai) |
 | `POST` | `/api/v1/auth/change-password` | Ganti password (wajib password lama) |
-| `GET` | `/api/v1/me` | Profil dan permission user saat ini |
+| `GET` | `/api/v1/me` | Profil dan permission user saat ini (dengan `ETag`) |
+| `PUT` | `/api/v1/me` | Ubah profil sendiri: `first_name`, `email` (`If-Match`; ganti email wajib `current_password`, pemberitahuan ke alamat lama) |
 | `POST` | `/api/v1/portfolios/setup` | Buat portofolio + mapping akun kelas aset, akun kas per jenis transaksi, rekening bank dalam 1 transaksi |
 | `GET` | `/api/v1/portfolio-overviews` | Daftar portofolio (parameter = `GET /portfolios`) + valuasi & alokasi terkini |
 | `GET` | `/api/v1/portfolios/{uuid}/summary` | Ringkasan portofolio: nilai perolehan, nilai pasar, laba/rugi, alokasi per kelas aset |

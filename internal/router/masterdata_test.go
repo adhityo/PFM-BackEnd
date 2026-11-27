@@ -158,12 +158,12 @@ func TestMasterdataRules(t *testing.T) {
 	e.expect(e.do("POST", "/api/v1/sectors", admin, map[string]any{"sector_name": "X", "sector_code": "X", "total_stock": "5"}), 400, "read-only field")
 
 	// Trees reject cycles.
-	a := e.create(admin, "/asset-classes", map[string]any{"asset_class_name": "Saham", "asset_class_code": "STOCK"})
+	a := e.create(admin, "/asset-classes", map[string]any{"asset_class_name": "Ekuitas", "asset_class_code": "EKUITAS"})
 	b := e.create(admin, "/asset-classes", map[string]any{"asset_class_name": "Saham LQ45", "asset_class_code": "LQ45", "parent_asset_class_uuid": a["uuid"]})
 	aPath := "/asset-classes/" + a["uuid"].(string)
-	e.expect(e.do("PUT", "/api/v1"+aPath, admin, map[string]any{"asset_class_name": "Saham", "asset_class_code": "STOCK",
+	e.expect(e.do("PUT", "/api/v1"+aPath, admin, map[string]any{"asset_class_name": "Ekuitas", "asset_class_code": "EKUITAS",
 		"parent_asset_class_uuid": b["uuid"]}, "If-Match", e.etag(admin, aPath)), 422, "cycle via child")
-	e.expect(e.do("PUT", "/api/v1"+aPath, admin, map[string]any{"asset_class_name": "Saham", "asset_class_code": "STOCK",
+	e.expect(e.do("PUT", "/api/v1"+aPath, admin, map[string]any{"asset_class_name": "Ekuitas", "asset_class_code": "EKUITAS",
 		"parent_asset_class_uuid": a["uuid"]}, "If-Match", e.etag(admin, aPath)), 422, "self parent")
 
 	// Codes are unique among active rows only.

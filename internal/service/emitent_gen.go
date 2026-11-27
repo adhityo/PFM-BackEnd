@@ -3,9 +3,12 @@
 package service
 
 import (
+	"context"
+
 	"pfm-backend/internal/db/sqlc"
 	"pfm-backend/internal/dto"
 	"pfm-backend/internal/platform/crud"
+	"pfm-backend/internal/platform/security"
 	"pfm-backend/internal/repository"
 )
 
@@ -16,10 +19,14 @@ func EmitentResource(d Deps) crud.Resource[sqlc.GetEmitentByUUIDRow, dto.Emitent
 		Label:       "emiten",
 		Module:      "market",
 		Path:        "/emitents",
+		Shared:      true,
 		Sorts:       []string{"emitent_name", "created_at"},
 		DefaultSort: "emitent_name",
 		Filters:     []string{"q", "sector_uuid", "sub_sector_uuid"},
 		Store:       repository.NewEmitentRepository(d.TX),
 		Response:    dto.EmitentFromRow,
+		Mask: func(_ context.Context, r *dto.EmitentResponse) {
+			r.NPWP = security.MaskPII(r.NPWP, false)
+		},
 	}
 }

@@ -16,6 +16,7 @@ func StockSizeClassificationHistoryResource(d Deps) crud.Resource[sqlc.GetStockS
 		Label:       "riwayat ukuran saham",
 		Module:      "market",
 		Path:        "/stock-size-classification-histories",
+		Shared:      true,
 		Sorts:       []string{"size_change_date", "created_at"},
 		DefaultSort: "-size_change_date",
 		Filters:     []string{"stock_uuid", "stock_size_classification_uuid"},

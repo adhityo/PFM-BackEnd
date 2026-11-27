@@ -175,8 +175,8 @@ func (s *BondTxService) ApproveTrade(ctx context.Context, id uuid.UUID, expected
 		if statusOf(t.BondTradeStatus) != BondTradeDraft {
 			return apperr.Conflict("hanya subscription draft yang dapat disetujui")
 		}
-		if t.CreatedBy != nil && *t.CreatedBy == actor.AuditName() {
-			return apperr.Forbidden("pembuat subscription tidak boleh menyetujuinya (maker-checker)")
+		if madeBy(actor, t.CreatedBy, t.UpdatedBy) {
+			return apperr.Forbidden("pembuat atau pengubah subscription tidak boleh menyetujuinya (maker-checker)")
 		}
 		if t.BondID == nil || t.Nominal == nil {
 			return apperr.Invalid("bond_uuid", "required", "obligasi dan nominal wajib diisi")

@@ -18,6 +18,7 @@ func IndicesHistoryResource(d Deps) crud.Resource[sqlc.GetIndicesHistoryByUUIDRo
 		Label:       "riwayat indeks",
 		Module:      "market",
 		Path:        "/indices-histories",
+		Shared:      true,
 		Sorts:       []string{"closing_date", "created_at"},
 		DefaultSort: "-closing_date",
 		Filters:     []string{"indices_uuid"},

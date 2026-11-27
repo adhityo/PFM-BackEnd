@@ -18,6 +18,7 @@ func DepositoInterestHistoryResource(d Deps) crud.Resource[sqlc.GetDepositoInter
 		Label:       "riwayat bunga deposito",
 		Module:      "market",
 		Path:        "/deposito-interest-histories",
+		Shared:      true,
 		Sorts:       []string{"created_at"},
 		DefaultSort: "-created_at",
 		Filters:     []string{"deposito_uuid"},

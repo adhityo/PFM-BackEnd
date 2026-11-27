@@ -6,6 +6,8 @@ secrets/
 # build & runtime
 bin/
 tmp/
+# generator kamus data lokal untuk ../docs (tidak di-commit)
+/_docgen/
 var/
 coverage.out
 

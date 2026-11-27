@@ -62,3 +62,19 @@ func requireCovers(ctx context.Context, roles repository.RoleRepository, actor a
 	}
 	return nil
 }
+
+// madeBy reports whether the actor created or last edited a draft. Neither may
+// approve it (maker-checker); earlier intermediate editors are not tracked.
+func madeBy(actor auth.Actor, createdBy, updatedBy *string) bool {
+	me := actor.AuditName()
+	return (createdBy != nil && *createdBy == me) || (updatedBy != nil && *updatedBy == me)
+}
+
+// requireGlobal rejects actors bound to a client: roles, the permission
+// catalog and the configuration are shared by every client.
+func requireGlobal(actor auth.Actor, what string) error {
+	if actor.ScopeClientID() != nil {
+		return apperr.Forbidden(what + " dipakai bersama semua client; hanya pengguna global yang dapat mengubahnya")
+	}
+	return nil
+}

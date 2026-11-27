@@ -33,6 +33,14 @@ type FileService struct {
 	log        *slog.Logger
 	presignTTL time.Duration
 	now        func() time.Time
+	core       *database.TxManager
+	owners     map[string]FileOwner
+}
+
+// UseOwners enables access through the owning record (see FileOwner); core
+// is the pfm_core transaction manager holding those records.
+func (s *FileService) UseOwners(core *database.TxManager, owners map[string]FileOwner) {
+	s.core, s.owners = core, owners
 }
 
 func NewFileService(tx *database.TxManager, repo repository.FileObjectRepository, images storage.ImageStorage, docs storage.DocumentStorage,
@@ -97,9 +105,35 @@ func (s *FileService) Upload(ctx context.Context, category, purpose, originalNam
 	return obj, nil
 }
 
-// canAccess: the uploader, or anyone holding perm.
+// canAccessFile: the uploader, or a global actor (no client scope) holding
+// perm. perm never opens files of other clients.
 func canAccessFile(actor auth.Actor, o model.FileObject, perm string) bool {
-	return (o.CreatedBy != nil && *o.CreatedBy == actor.AuditName()) || actor.Can(perm)
+	return (o.CreatedBy != nil && *o.CreatedBy == actor.AuditName()) || (actor.ScopeClientID() == nil && actor.Can(perm))
+}
+
+// viaOwner reports whether the actor may read an attached file through a
+// record that holds it: <table>:read plus that record within scope.
+func (s *FileService) viaOwner(ctx context.Context, actor auth.Actor, o model.FileObject) (bool, error) {
+	owner, ok := s.owners[purposeOfKey(o.ObjectKey)]
+	if !ok || s.core == nil || o.Status != "active" || !actor.Can(owner.Table+":read") {
+		return false, nil
+	}
+	rows, err := database.ReferencingUUIDs(ctx, s.core, owner.Table, owner.Column, o.Uuid)
+	if err != nil {
+		return false, err
+	}
+	for _, id := range rows {
+		if owner.Visible == nil {
+			return true, nil
+		}
+		switch err := owner.Visible(ctx, id); {
+		case err == nil:
+			return true, nil
+		case !errors.Is(err, apperr.ErrNotFound):
+			return false, err
+		}
+	}
+	return false, nil
 }
 
 // Get returns metadata the actor may see. Inaccessible files are reported as 404.
@@ -112,7 +146,17 @@ func (s *FileService) Get(ctx context.Context, id uuid.UUID) (model.FileObject, 
 	if err != nil {
 		return model.FileObject{}, err
 	}
-	if !canAccessFile(actor, o, permission.FileRead) || o.Status == "quarantined" {
+	if o.Status == "quarantined" {
+		return model.FileObject{}, apperr.ErrNotFound
+	}
+	if canAccessFile(actor, o, permission.FileRead) {
+		return o, nil
+	}
+	ok, err := s.viaOwner(ctx, actor, o)
+	if err != nil {
+		return model.FileObject{}, err
+	}
+	if !ok {
 		return model.FileObject{}, apperr.ErrNotFound
 	}
 	return o, nil

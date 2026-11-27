@@ -226,24 +226,33 @@ func (s *PensionService) PayPremium(ctx context.Context, id uuid.UUID, expected 
 
 // ---------------------------------------------------------------- benefit payout
 
-// GeneratePayoutBatch creates the month's batch (or completes the draft) with
-// one line per retired member and per dependant with a monthly benefit.
-func (s *PensionService) GeneratePayoutBatch(ctx context.Context, req dto.PeriodRequest) (uuid.UUID, bool, error) {
+// GeneratePayoutBatch creates the client's batch for a month (or completes the
+// draft) with one line per retired member and per dependant with a monthly benefit.
+func (s *PensionService) GeneratePayoutBatch(ctx context.Context, req dto.PayoutGenerateRequest) (uuid.UUID, bool, error) {
 	var out uuid.UUID
 	created := false
 	err := s.tx.WithinTx(ctx, func(ctx context.Context) error {
+		clientUUID, err := uuid.Parse(req.ClientUUID)
+		if err != nil {
+			return apperr.Invalid("client_uuid", "uuid", "harus berupa UUID yang valid")
+		}
+		client, err := s.clients.Get(ctx, clientUUID) // tenant scope
+		if err != nil {
+			return apperr.Invalid("client_uuid", "exists", "data relasi tidak ditemukan")
+		}
 		q := s.tx.Queries(ctx)
-		if err := q.AdvisoryLock(ctx, fmt.Sprintf("payout/%04d-%02d", req.Year, req.Month)); err != nil {
+		if err := q.AdvisoryLock(ctx, fmt.Sprintf("payout/%d/%04d-%02d", client.ID, req.Year, req.Month)); err != nil {
 			return database.MapError("payout lock", err)
 		}
 		year, month := req.Year, req.Month
-		b, err := q.FindActivePayoutBatch(ctx, sqlc.FindActivePayoutBatchParams{Year: &year, Month: &month})
+		b, err := q.FindActivePayoutBatch(ctx, sqlc.FindActivePayoutBatchParams{ClientID: &client.ID, Year: &year, Month: &month})
 		var id int64
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 			actor := actorName(ctx)
 			out = crud.NewID()
-			if id, err = q.InsertPayoutBatch(ctx, sqlc.InsertPayoutBatchParams{Uuid: out, Year: &year, Month: &month, Actor: &actor}); err != nil {
+			if id, err = q.InsertPayoutBatch(ctx, sqlc.InsertPayoutBatchParams{Uuid: out, ClientID: &client.ID, Year: &year,
+				Month: &month, Actor: &actor}); err != nil {
 				return database.MapError("insert payout batch", err)
 			}
 			if err := preparePayoutBatch(ctx, q, id, year, month); err != nil {
@@ -260,7 +269,7 @@ func (s *PensionService) GeneratePayoutBatch(ctx context.Context, req dto.Period
 		}
 		_, end := periodBounds(year, month)
 		n, err := q.InsertPayoutLines(ctx, sqlc.InsertPayoutLinesParams{BatchID: &id, Month: &month, Year: &year,
-			Actor: actorName(ctx), PeriodEnd: end})
+			Actor: actorName(ctx), ClientID: &client.ID, PeriodEnd: end})
 		if err != nil {
 			return database.MapError("payout lines", err)
 		}
@@ -276,10 +285,14 @@ func (s *PensionService) GeneratePayoutBatch(ctx context.Context, req dto.Period
 	return out, created, err
 }
 
+// lockBatch locks a batch, applies tenant scope and checks the ETag.
 func (s *PensionService) lockBatch(ctx context.Context, id uuid.UUID, expected time.Time) (sqlc.LockPayoutBatchRow, error) {
 	b, err := s.tx.Queries(ctx).LockPayoutBatch(ctx, id)
 	if err != nil {
 		return b, database.MapError("lock payout batch", err)
+	}
+	if _, err := s.batches.Get(ctx, id); err != nil {
+		return b, err
 	}
 	if !b.UpdatedAt.Equal(expected) {
 		return b, apperr.ErrPreconditionFailed
@@ -311,8 +324,12 @@ func (s *PensionService) ApprovePayoutBatch(ctx context.Context, id uuid.UUID, e
 		if statusOf(b.PayoutBatchStatus) != PayoutDraft {
 			return apperr.Conflict("hanya batch payout draft yang dapat disetujui")
 		}
-		if b.CreatedBy != nil && *b.CreatedBy == actor.AuditName() {
-			return apperr.Forbidden("pembuat batch payout tidak boleh menyetujuinya (maker-checker)")
+		touched, err := s.tx.Queries(ctx).PayoutLinesTouchedBy(ctx, sqlc.PayoutLinesTouchedByParams{BatchID: &b.ID, Actor: actor.AuditName()})
+		if err != nil {
+			return database.MapError("payout makers", err)
+		}
+		if touched || madeBy(actor, b.CreatedBy, b.UpdatedBy) {
+			return apperr.Forbidden("pembuat atau pengubah batch payout tidak boleh menyetujuinya (maker-checker)")
 		}
 		if b.TotalBeneficiaries == nil || *b.TotalBeneficiaries == 0 {
 			return apperr.Invalid("benefit_payout_batch", "lines", "batch payout tanpa penerima tidak dapat disetujui")

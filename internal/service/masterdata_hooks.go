@@ -32,6 +32,9 @@ func checkAssetClass(ctx context.Context, d Deps, req *dto.AssetClassRequest, cu
 	var self *int64
 	if cur != nil {
 		self = &cur.ID
+		if err := keepSystemCode(SystemAssetClasses, cur.AssetClassCode, req.AssetClassCode, "asset_class_code"); err != nil {
+			return err
+		}
 	}
 	return checkTreeParent(ctx, d, "asset_class", "parent_asset_class_id", "parent_asset_class_uuid", req.ParentAssetClassUUID, self)
 }

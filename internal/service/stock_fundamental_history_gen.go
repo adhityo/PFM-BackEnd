@@ -18,6 +18,7 @@ func StockFundamentalHistoryResource(d Deps) crud.Resource[sqlc.GetStockFundamen
 		Label:       "fundamental saham",
 		Module:      "market",
 		Path:        "/stock-fundamental-histories",
+		Shared:      true,
 		Sorts:       []string{"register_date", "created_at"},
 		DefaultSort: "-register_date",
 		Filters:     []string{"stock_uuid"},

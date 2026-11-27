@@ -16,6 +16,7 @@ func BrokerResource(d Deps) crud.Resource[sqlc.GetBrokerByUUIDRow, dto.BrokerReq
 		Label:       "broker",
 		Module:      "market",
 		Path:        "/brokers",
+		Shared:      true,
 		Sorts:       []string{"broker_code", "broker_name", "created_at"},
 		DefaultSort: "broker_code",
 		Filters:     []string{"q"},

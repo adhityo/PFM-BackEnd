@@ -26,12 +26,11 @@ func setupBooks(e *env, token string) books {
 	}
 	b.cash, b.stockAcc, b.fundAcc, b.cryptoAcc = acc("1-100", "Kas"), acc("1-200", "Investasi Saham"), acc("1-210", "Investasi RD"), acc("1-220", "Investasi Kripto")
 	b.gain, b.loss, b.fee, b.counter = acc("4-100", "Laba Realisasi"), acc("5-100", "Rugi Realisasi"), acc("5-200", "Biaya"), acc("2-100", "Utang")
-	b.buy = mk("/trade-types", map[string]any{"trade_type_name": "Beli", "trade_type_code": "BUY"})
-	b.sell = mk("/trade-types", map[string]any{"trade_type_name": "Jual", "trade_type_code": "SELL"})
+	b.buy, b.sell = e.systemID("trade_type", "BUY"), e.systemID("trade_type", "SELL")
 	b.client = mk("/clients", map[string]any{"client_name": "Dana Pensiun", "client_code": "DP1"})
 	b.portfolio = mk("/portfolios", map[string]any{"portfolio_name": "Fund", "portfolio_code": "F1", "client_uuid": b.client})
 	for code, asset := range map[string]string{"STOCK": b.stockAcc, "MF-ASSET": b.fundAcc, "CRYPTO": b.cryptoAcc} {
-		ac := mk("/asset-classes", map[string]any{"asset_class_name": code, "asset_class_code": code})
+		ac := e.systemID("asset_class", code)
 		mk("/asset-class-finance-accounts", map[string]any{"portfolio_uuid": b.portfolio, "asset_class_uuid": ac,
 			"buy_account_uuid": asset, "capital_gain_account_uuid": b.gain, "capital_loss_account_uuid": b.loss})
 		for _, tt := range []string{b.buy, b.sell} {

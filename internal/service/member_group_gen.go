@@ -16,6 +16,7 @@ func MemberGroupResource(d Deps) crud.Resource[sqlc.GetMemberGroupByUUIDRow, dto
 		Label:       "kelompok peserta",
 		Module:      "pension",
 		Path:        "/member-groups",
+		Shared:      true,
 		Sorts:       []string{"member_group_number", "member_group_name", "created_at"},
 		DefaultSort: "member_group_number",
 		Filters:     []string{"q", "city_uuid", "country_uuid", "province_uuid"},

@@ -16,6 +16,7 @@ func BankClassResource(d Deps) crud.Resource[sqlc.GetBankClassByUUIDRow, dto.Ban
 		Label:       "kelas bank",
 		Module:      "masterdata",
 		Path:        "/bank-classes",
+		Shared:      true,
 		Sorts:       []string{"bank_class_code", "bank_class_name", "created_at"},
 		DefaultSort: "bank_class_code",
 		Filters:     []string{"q"},

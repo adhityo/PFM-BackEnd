@@ -60,6 +60,13 @@ func (s *ChangeRequestService) CreateInvestor(ctx context.Context, investor uuid
 		if err != nil {
 			return err
 		}
+		cur, err := InvestorResource(s.d).Store.Get(ctx, investor) // tenant scope
+		if err != nil {
+			return err
+		}
+		if err := clientUnchanged(cur.ClientUuid, req.ClientUUID); err != nil {
+			return err
+		}
 		refs := map[string]**int64{}
 		p := sqlc.CreateInvestorChangeRequestParams{Uuid: crud.NewID(), InvestorID: target, Actor: actorName(ctx),
 			Status: req.Status, Address: crud.Text(req.Address), AddressCity: crud.Text(req.AddressCity),
@@ -97,6 +104,9 @@ func (s *ChangeRequestService) CreateAgent(ctx context.Context, agent uuid.UUID,
 		q := s.tx.Queries(ctx)
 		target, err := s.lockTarget(ctx, q.LockMarketingAgent, q.CountPendingAgentChangeRequests, agent)
 		if err != nil {
+			return err
+		}
+		if _, err := MarketingAgentResource(s.d).Store.Get(ctx, agent); err != nil { // tenant scope
 			return err
 		}
 		out, err = q.CreateAgentChangeRequest(ctx, sqlc.CreateAgentChangeRequestParams{Uuid: crud.NewID(), AgentID: target,
@@ -161,6 +171,9 @@ func (s *ChangeRequestService) DecideInvestor(ctx context.Context, id uuid.UUID,
 	return s.decide(ctx, "investor_data_history", "/investor-data-histories", id, approve, note,
 		func(ctx context.Context) (int64, *int16, *string, bool, error) {
 			r, err := q(ctx).LockInvestorChangeRequest(ctx, id)
+			if err == nil {
+				_, err = InvestorDataHistoryResource(s.d).Store.Get(ctx, id) // tenant scope
+			}
 			return r.ID, r.ApprovalStatus, r.CreatedBy, r.TargetUpdatedAt.After(r.CreatedAt), err
 		},
 		func(ctx context.Context, reqID int64, actor *string) error {
@@ -178,6 +191,9 @@ func (s *ChangeRequestService) DecideAgent(ctx context.Context, id uuid.UUID, ap
 	return s.decide(ctx, "marketing_agent_data_history", "/marketing-agent-data-histories", id, approve, note,
 		func(ctx context.Context) (int64, *int16, *string, bool, error) {
 			r, err := q(ctx).LockAgentChangeRequest(ctx, id)
+			if err == nil {
+				_, err = MarketingAgentDataHistoryResource(s.d).Store.Get(ctx, id) // tenant scope
+			}
 			return r.ID, r.ApprovalStatus, r.CreatedBy, r.TargetUpdatedAt.After(r.CreatedAt), err
 		},
 		func(ctx context.Context, reqID int64, actor *string) error {

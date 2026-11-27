@@ -16,6 +16,7 @@ func CryptoResource(d Deps) crud.Resource[sqlc.GetCryptoByUUIDRow, dto.CryptoReq
 		Label:       "kripto",
 		Module:      "market",
 		Path:        "/cryptos",
+		Shared:      true,
 		Sorts:       []string{"crypto_code", "crypto_name", "created_at"},
 		DefaultSort: "crypto_code",
 		Filters:     []string{"q"},

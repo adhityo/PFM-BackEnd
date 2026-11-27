@@ -16,6 +16,7 @@ func IndicesStockResource(d Deps) crud.Resource[sqlc.GetIndicesStockByUUIDRow, d
 		Label:       "konstituen indeks",
 		Module:      "market",
 		Path:        "/indices-stocks",
+		Shared:      true,
 		Sorts:       []string{"weight", "registration_date", "created_at"},
 		DefaultSort: "-weight",
 		Filters:     []string{"indices_uuid", "stock_uuid"},

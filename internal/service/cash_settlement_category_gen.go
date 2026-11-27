@@ -18,6 +18,7 @@ func CashSettlementCategoryResource(d Deps) crud.Resource[sqlc.GetCashSettlement
 		Label:       "kategori cash settlement",
 		Module:      "accounting",
 		Path:        "/cash-settlement-categories",
+		Shared:      true,
 		Sorts:       []string{"cash_settlement_category_code", "cash_settlement_category_name", "created_at"},
 		DefaultSort: "cash_settlement_category_code",
 		Filters:     []string{"q", "settlement_fee_account_uuid", "cash_settlement_account_uuid", "cash_settlement_counter_account_uuid"},

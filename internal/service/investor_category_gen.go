@@ -16,6 +16,7 @@ func InvestorCategoryResource(d Deps) crud.Resource[sqlc.GetInvestorCategoryByUU
 		Label:       "kategori investor",
 		Module:      "masterdata",
 		Path:        "/investor-categories",
+		Shared:      true,
 		Sorts:       []string{"investor_category_code", "investor_category_name", "created_at"},
 		DefaultSort: "investor_category_code",
 		Filters:     []string{"q"},

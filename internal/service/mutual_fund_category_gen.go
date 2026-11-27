@@ -16,6 +16,7 @@ func MutualFundCategoryResource(d Deps) crud.Resource[sqlc.GetMutualFundCategory
 		Label:       "kategori reksa dana",
 		Module:      "masterdata",
 		Path:        "/mutual-fund-categories",
+		Shared:      true,
 		Sorts:       []string{"mutual_fund_category_code", "mutual_fund_category_name", "created_at"},
 		DefaultSort: "mutual_fund_category_code",
 		Filters:     []string{"q"},

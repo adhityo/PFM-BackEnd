@@ -3,6 +3,8 @@
 package service
 
 import (
+	"context"
+
 	"pfm-backend/internal/db/sqlc"
 	"pfm-backend/internal/dto"
 	"pfm-backend/internal/platform/crud"
@@ -18,8 +20,11 @@ func CryptoTradePlanResource(d Deps) crud.Resource[sqlc.GetCryptoTradePlanByUUID
 		Path:        "/crypto-trade-plans",
 		Sorts:       []string{"created_at"},
 		DefaultSort: "-created_at",
-		Filters:     []string{"crypto_exchange_uuid", "crypto_uuid"},
+		Filters:     []string{"crypto_exchange_uuid", "crypto_uuid", "client_uuid"},
 		Store:       repository.NewCryptoTradePlanRepository(d.TX),
 		Response:    dto.CryptoTradePlanFromRow,
+		Check: func(ctx context.Context, req *dto.CryptoTradePlanRequest, cur *sqlc.GetCryptoTradePlanByUUIDRow) error {
+			return checkCryptoTradePlan(ctx, d, req, cur)
+		},
 	}
 }

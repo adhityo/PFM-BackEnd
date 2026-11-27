@@ -16,6 +16,7 @@ func BondPeriodeOptionResource(d Deps) crud.Resource[sqlc.GetBondPeriodeOptionBy
 		Label:       "opsi periode obligasi",
 		Module:      "masterdata",
 		Path:        "/bond-periode-options",
+		Shared:      true,
 		Sorts:       []string{"bond_periode_option_code", "bond_periode_option_name", "created_at"},
 		DefaultSort: "bond_periode_option_code",
 		Filters:     []string{"q"},

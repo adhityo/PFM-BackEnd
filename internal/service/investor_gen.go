@@ -21,9 +21,12 @@ func InvestorResource(d Deps) crud.Resource[sqlc.GetInvestorByUUIDRow, dto.Inves
 		Path:        "/investors",
 		Sorts:       []string{"investor_number", "investor_name", "created_at"},
 		DefaultSort: "-created_at",
-		Filters:     []string{"q", "city_uuid", "country_uuid", "investor_category_uuid", "province_uuid"},
+		Filters:     []string{"q", "city_uuid", "country_uuid", "investor_category_uuid", "province_uuid", "client_uuid"},
 		Store:       repository.NewInvestorRepository(d.TX),
 		Response:    dto.InvestorFromRow,
+		Check: func(ctx context.Context, req *dto.InvestorRequest, cur *sqlc.GetInvestorByUUIDRow) error {
+			return checkInvestor(ctx, d, req, cur)
+		},
 		AfterWrite: func(ctx context.Context, before, after *sqlc.GetInvestorByUUIDRow) error {
 			return assignInvestorNumber(ctx, d, before, after)
 		},

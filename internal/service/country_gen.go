@@ -16,6 +16,7 @@ func CountryResource(d Deps) crud.Resource[sqlc.GetCountryByUUIDRow, dto.Country
 		Label:       "negara",
 		Module:      "masterdata",
 		Path:        "/countries",
+		Shared:      true,
 		Sorts:       []string{"country_code", "country_name", "created_at"},
 		DefaultSort: "country_code",
 		Filters:     []string{"q"},

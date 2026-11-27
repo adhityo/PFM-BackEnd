@@ -230,8 +230,7 @@ func TestPensionPayoutsAndUnits(t *testing.T) {
 	e.expect(e.do("POST", "/api/v1/member-portfolios", admin, map[string]any{"member_uuid": active["uuid"], "portfolio_uuid": pb}), 422, "portfolio of another client")
 	acc := e.create(admin, "/member-portfolios", map[string]any{"member_uuid": active["uuid"], "portfolio_uuid": pa})
 	accPath := "/member-portfolios/" + acc["uuid"].(string)
-	buy := e.create(admin, "/trade-types", map[string]any{"trade_type_name": "Beli", "trade_type_code": "BUY"})["uuid"]
-	sell := e.create(admin, "/trade-types", map[string]any{"trade_type_name": "Jual", "trade_type_code": "SELL"})["uuid"]
+	buy, sell := e.systemID("trade_type", "BUY"), e.systemID("trade_type", "SELL")
 	unitTx := func(tt any, date string, extra map[string]any) map[string]any {
 		body := map[string]any{"member_portfolio_uuid": acc["uuid"], "trade_type_uuid": tt, "transaction_date": date}
 		for k, v := range extra {

@@ -3,6 +3,8 @@
 package service
 
 import (
+	"context"
+
 	"pfm-backend/internal/db/sqlc"
 	"pfm-backend/internal/dto"
 	"pfm-backend/internal/platform/crud"
@@ -16,10 +18,17 @@ func TradeTypeResource(d Deps) crud.Resource[sqlc.GetTradeTypeByUUIDRow, dto.Tra
 		Label:       "tipe transaksi",
 		Module:      "masterdata",
 		Path:        "/trade-types",
+		Shared:      true,
 		Sorts:       []string{"trade_type_code", "trade_type_name", "created_at"},
 		DefaultSort: "trade_type_code",
 		Filters:     []string{"q"},
 		Store:       repository.NewTradeTypeRepository(d.TX),
 		Response:    dto.TradeTypeFromRow,
+		Check: func(ctx context.Context, req *dto.TradeTypeRequest, cur *sqlc.GetTradeTypeByUUIDRow) error {
+			return checkTradeType(ctx, d, req, cur)
+		},
+		CheckDelete: func(ctx context.Context, cur *sqlc.GetTradeTypeByUUIDRow) error {
+			return checkTradeTypeDelete(ctx, d, cur)
+		},
 	}
 }

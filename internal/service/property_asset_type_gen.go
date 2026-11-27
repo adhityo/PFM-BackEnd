@@ -16,6 +16,7 @@ func PropertyAssetTypeResource(d Deps) crud.Resource[sqlc.GetPropertyAssetTypeBy
 		Label:       "tipe aset properti",
 		Module:      "masterdata",
 		Path:        "/property-asset-types",
+		Shared:      true,
 		Sorts:       []string{"property_asset_type_code", "property_asset_type_name", "created_at"},
 		DefaultSort: "property_asset_type_code",
 		Filters:     []string{"q"},

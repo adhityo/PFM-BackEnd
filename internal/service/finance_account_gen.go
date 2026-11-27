@@ -18,6 +18,7 @@ func FinanceAccountResource(d Deps) crud.Resource[sqlc.GetFinanceAccountByUUIDRo
 		Label:       "akun keuangan",
 		Module:      "accounting",
 		Path:        "/finance-accounts",
+		Shared:      true,
 		Sorts:       []string{"finance_account_number", "finance_account_name", "created_at"},
 		DefaultSort: "finance_account_number",
 		Filters:     []string{"q", "parent_account_uuid", "finance_account_type_uuid", "portfolio_uuid"},

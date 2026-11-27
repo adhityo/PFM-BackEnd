@@ -19,6 +19,7 @@ import (
 // the core id used to scope business data is resolved here and cached.
 type ActorLoader struct {
 	users   repository.UserRepository
+	tokens  repository.RefreshTokenRepository
 	clients repository.ClientLookup
 	now     func() time.Time
 	ttl     time.Duration
@@ -32,17 +33,24 @@ type cachedClient struct {
 	expires time.Time
 }
 
-func NewActorLoader(users repository.UserRepository, clients repository.ClientLookup) *ActorLoader {
-	return &ActorLoader{users: users, clients: clients, now: time.Now, ttl: time.Minute, cache: map[uuid.UUID]cachedClient{}}
+func NewActorLoader(users repository.UserRepository, tokens repository.RefreshTokenRepository, clients repository.ClientLookup) *ActorLoader {
+	return &ActorLoader{users: users, tokens: tokens, clients: clients, now: time.Now, ttl: time.Minute, cache: map[uuid.UUID]cachedClient{}}
 }
 
-func (l *ActorLoader) LoadActor(ctx context.Context, userUUID uuid.UUID) (auth.Actor, error) {
+func (l *ActorLoader) LoadActor(ctx context.Context, userUUID, sessionID uuid.UUID) (auth.Actor, error) {
 	c, err := l.users.CredentialByUUID(ctx, userUUID)
 	if err != nil {
 		return auth.Actor{}, err
 	}
 	if !c.CanAuthenticate(l.now()) {
 		return auth.Actor{}, apperr.Unauthenticated("akun tidak aktif")
+	}
+	active, err := l.tokens.SessionActive(ctx, c.ID, sessionID)
+	if err != nil {
+		return auth.Actor{}, err
+	}
+	if !active {
+		return auth.Actor{}, apperr.Unauthenticated("sesi telah berakhir")
 	}
 	a := auth.Actor{UserID: c.ID, UserUUID: c.UUID, Username: c.Username, RoleID: c.RoleID, RoleCode: c.RoleCode,
 		ClientUUID: c.ClientUUID}

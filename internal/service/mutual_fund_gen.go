@@ -16,6 +16,7 @@ func MutualFundResource(d Deps) crud.Resource[sqlc.GetMutualFundByUUIDRow, dto.M
 		Label:       "reksa dana",
 		Module:      "market",
 		Path:        "/mutual-funds",
+		Shared:      true,
 		Sorts:       []string{"mutual_fund_code", "mutual_fund_name", "created_at"},
 		DefaultSort: "mutual_fund_code",
 		Filters:     []string{"q", "mutual_fund_category_uuid", "investment_manager_uuid"},

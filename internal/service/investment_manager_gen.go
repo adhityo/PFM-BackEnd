@@ -16,6 +16,7 @@ func InvestmentManagerResource(d Deps) crud.Resource[sqlc.GetInvestmentManagerBy
 		Label:       "manajer investasi",
 		Module:      "market",
 		Path:        "/investment-managers",
+		Shared:      true,
 		Sorts:       []string{"investment_manager_code", "investment_manager_name", "created_at"},
 		DefaultSort: "investment_manager_code",
 		Filters:     []string{"q"},

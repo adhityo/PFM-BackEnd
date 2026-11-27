@@ -20,7 +20,7 @@ func PlacementResource(d Deps) crud.Resource[sqlc.GetPlacementByUUIDRow, dto.Pla
 		Path:        "/placements",
 		Sorts:       []string{"start_date", "placement_number", "created_at"},
 		DefaultSort: "-start_date",
-		Filters:     []string{"investment_manager_uuid"},
+		Filters:     []string{"investment_manager_uuid", "client_uuid"},
 		Store:       repository.NewPlacementRepository(d.TX),
 		Response:    dto.PlacementFromRow,
 		Check: func(ctx context.Context, req *dto.PlacementRequest, cur *sqlc.GetPlacementByUUIDRow) error {

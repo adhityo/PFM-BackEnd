@@ -205,7 +205,11 @@ func seed(ctx context.Context, sec, core *database.TxManager) error {
 	if err := repository.NewConfigurationRepository(core).Ensure(ctx); err != nil {
 		return err
 	}
-	fmt.Printf("seed OK: %d permission, %d role\n", len(catalog), len(service.DefaultRoles))
+	codes, err := service.SeedSystemCodes(ctx, core)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("seed OK: %d permission, %d role, %d kode sistem baru\n", len(catalog), len(service.DefaultRoles), codes)
 	return nil
 }
 

@@ -16,6 +16,7 @@ func TaxRateResource(d Deps) crud.Resource[sqlc.GetTaxRateByUUIDRow, dto.TaxRate
 		Label:       "tarif pajak",
 		Module:      "masterdata",
 		Path:        "/tax-rates",
+		Shared:      true,
 		Sorts:       []string{"tax_rate_code", "tax_rate_name", "created_at"},
 		DefaultSort: "tax_rate_code",
 		Filters:     []string{"q"},

@@ -18,7 +18,7 @@ func PropertyAssetResource(d Deps) crud.Resource[sqlc.GetPropertyAssetByUUIDRow,
 		Path:        "/property-assets",
 		Sorts:       []string{"property_asset_code", "property_asset_name", "created_at"},
 		DefaultSort: "property_asset_code",
-		Filters:     []string{"q", "property_asset_type_uuid"},
+		Filters:     []string{"q", "property_asset_type_uuid", "client_uuid"},
 		Store:       repository.NewPropertyAssetRepository(d.TX),
 		Response:    dto.PropertyAssetFromRow,
 	}

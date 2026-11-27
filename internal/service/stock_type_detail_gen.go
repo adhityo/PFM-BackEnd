@@ -16,6 +16,7 @@ func StockTypeDetailResource(d Deps) crud.Resource[sqlc.GetStockTypeDetailByUUID
 		Label:       "tipe per saham",
 		Module:      "market",
 		Path:        "/stock-type-details",
+		Shared:      true,
 		Sorts:       []string{"created_at"},
 		DefaultSort: "-created_at",
 		Filters:     []string{"stock_uuid", "stock_type_uuid"},
