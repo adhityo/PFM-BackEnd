@@ -21,6 +21,7 @@ type Actor struct {
 	UserUUID   uuid.UUID
 	Username   string
 	RoleID     *int64
+	RoleUUID   *uuid.UUID // role as referenced from pfm_document (document rights)
 	RoleCode   string
 	ClientID   *int64     // client id in pfm_core (tenant filter of business data)
 	ClientUUID *uuid.UUID // same client as referenced from pfm_security

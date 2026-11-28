@@ -1,6 +1,6 @@
 -- name: GetUserAuthByLogin :one
 SELECT u.id, u.uuid, u.username, u.email, u.status, u.password_hash, u.failed_login_count,
-       u.locked_until, u.role_id, r.role_code, u.client_uuid
+       u.locked_until, u.role_id, r.role_code, u.client_uuid, r.uuid AS role_uuid
 FROM app_user u
 LEFT JOIN role r ON r.id = u.role_id AND r.deleted_at IS NULL
 WHERE (lower(u.username) = lower(sqlc.arg('login')::text) OR lower(u.email) = lower(sqlc.arg('login')::text))
@@ -10,7 +10,7 @@ LIMIT 1;
 
 -- name: GetUserAuthByID :one
 SELECT u.id, u.uuid, u.username, u.email, u.status, u.password_hash, u.failed_login_count,
-       u.locked_until, u.role_id, r.role_code, u.client_uuid
+       u.locked_until, u.role_id, r.role_code, u.client_uuid, r.uuid AS role_uuid
 FROM app_user u
 LEFT JOIN role r ON r.id = u.role_id AND r.deleted_at IS NULL
 WHERE u.id = $1 AND u.deleted_at IS NULL;
@@ -137,7 +137,7 @@ SELECT count(*) FROM app_user WHERE role_id = $1 AND deleted_at IS NULL;
 
 -- name: GetUserAuthByUUID :one
 SELECT u.id, u.uuid, u.username, u.email, u.status, u.password_hash, u.failed_login_count,
-       u.locked_until, u.role_id, r.role_code, u.client_uuid
+       u.locked_until, u.role_id, r.role_code, u.client_uuid, r.uuid AS role_uuid
 FROM app_user u
 LEFT JOIN role r ON r.id = u.role_id AND r.deleted_at IS NULL
 WHERE u.uuid = $1 AND u.deleted_at IS NULL;
@@ -162,3 +162,7 @@ UPDATE app_user
 SET activation_key_hash = sqlc.arg('key_hash'), activation_key_expires_at = sqlc.arg('expires_at'),
     activation_key_issued_at = now()
 WHERE id = sqlc.arg('id') AND deleted_at IS NULL;
+
+-- name: GetAssignee :one
+-- A user to whom a task is assigned (M6): must exist; status and client are checked by the service.
+SELECT id, uuid, username, email, first_name, status, client_uuid FROM app_user WHERE uuid = $1 AND deleted_at IS NULL;

@@ -4667,6 +4667,57 @@ ALTER TABLE marketing_agent DROP COLUMN IF EXISTS client_id;
 ALTER TABLE investor DROP COLUMN IF EXISTS client_id;
 -- +goose StatementEnd
 
+-- ===================== core/00137_workflow_support.sql =====================
+-- Dukungan M6 (task, newsletter/notifikasi, sinkronisasi):
+-- task dan notifikasi milik satu client (kosong = internal/global); notifikasi membawa token unduh
+-- (hash) untuk tautan publik; data sinkronisasi terhubung ke request-nya.
+-- +goose Up
+-- +goose StatementBegin
+ALTER TABLE task ADD COLUMN client_id BIGINT;
+ALTER TABLE task ADD CONSTRAINT fk_task_client_id FOREIGN KEY (client_id) REFERENCES client (id);
+CREATE INDEX idx_task_client_id ON task (client_id);
+ALTER TABLE task ALTER COLUMN status SET DEFAULT 0;
+CREATE UNIQUE INDEX uq_task_assignment_user ON task_assignment (task_id, user_uuid) WHERE deleted_at IS NULL;
+
+ALTER TABLE newsletter ALTER COLUMN status SET DEFAULT 0;
+
+ALTER TABLE notification ADD COLUMN client_id BIGINT;
+ALTER TABLE notification ADD CONSTRAINT fk_notification_client_id FOREIGN KEY (client_id) REFERENCES client (id);
+CREATE INDEX idx_notification_client_id ON notification (client_id);
+ALTER TABLE notification ADD COLUMN tracking_token_hash CHAR(64);  -- sha256 hex token tautan unduh publik
+CREATE UNIQUE INDEX uq_notification_tracking_token_hash ON notification (tracking_token_hash) WHERE tracking_token_hash IS NOT NULL;
+
+ALTER TABLE synchronization_request ALTER COLUMN status SET DEFAULT 0;
+ALTER TABLE synchronization_request ADD COLUMN attempts SMALLINT NOT NULL DEFAULT 0;
+ALTER TABLE synchronization_request ADD COLUMN last_error VARCHAR(500);
+ALTER TABLE synchronization_request ADD COLUMN processed_at TIMESTAMPTZ;
+CREATE INDEX idx_synchronization_request_status ON synchronization_request (status);
+
+ALTER TABLE synchronized_data ADD COLUMN synchronization_request_id BIGINT;
+ALTER TABLE synchronized_data ADD CONSTRAINT fk_synchronized_data_synchronization_request_id
+    FOREIGN KEY (synchronization_request_id) REFERENCES synchronization_request (id);
+CREATE INDEX idx_synchronized_data_synchronization_request_id ON synchronized_data (synchronization_request_id);
+ALTER TABLE synchronized_data ADD COLUMN reference_uuid UUID;  -- uuid data sumber (investor, agen, obligasi, subscription)
+-- +goose StatementEnd
+
+-- +goose Down
+-- +goose StatementBegin
+ALTER TABLE synchronized_data DROP COLUMN IF EXISTS reference_uuid;
+ALTER TABLE synchronized_data DROP COLUMN IF EXISTS synchronization_request_id;
+DROP INDEX IF EXISTS idx_synchronization_request_status;
+ALTER TABLE synchronization_request DROP COLUMN IF EXISTS processed_at;
+ALTER TABLE synchronization_request DROP COLUMN IF EXISTS last_error;
+ALTER TABLE synchronization_request DROP COLUMN IF EXISTS attempts;
+ALTER TABLE synchronization_request ALTER COLUMN status DROP DEFAULT;
+DROP INDEX IF EXISTS uq_notification_tracking_token_hash;
+ALTER TABLE notification DROP COLUMN IF EXISTS tracking_token_hash;
+ALTER TABLE notification DROP COLUMN IF EXISTS client_id;
+ALTER TABLE newsletter ALTER COLUMN status DROP DEFAULT;
+DROP INDEX IF EXISTS uq_task_assignment_user;
+ALTER TABLE task ALTER COLUMN status DROP DEFAULT;
+ALTER TABLE task DROP COLUMN IF EXISTS client_id;
+-- +goose StatementEnd
+
 -- ######################## security/ — pfm_security: user, role, permission, refresh token ########################
 
 -- ===================== security/00003_create_action.sql =====================
@@ -5133,3 +5184,78 @@ CREATE TRIGGER trg_document_data_history_updated_at BEFORE UPDATE ON document_da
 -- +goose StatementBegin
 DROP TABLE IF EXISTS document_data_history;
 -- +goose StatementEnd
+
+-- ===================== document/00138_document_authorization.sql =====================
+-- Otorisasi dokumen (M6): kolom *_auth legacy (VARCHAR, arti tidak terdokumentasi) menjadi BOOLEAN
+-- ('1', 'true', 't', 'y', 'yes' = boleh; selain itu tidak). Satu baris hak per role per kategori dan per
+-- dokumen. Dokumen membawa client pemiliknya (diturunkan dari data yang dirujuk) untuk scope client.
+-- +goose Up
+-- +goose StatementBegin
+ALTER TABLE document ADD COLUMN client_uuid UUID;  -- client @ pfm_core (tanpa FK lintas database)
+CREATE INDEX idx_document_client_uuid ON document (client_uuid);
+ALTER TABLE document ALTER COLUMN document_status SET DEFAULT 1;
+
+ALTER TABLE document_category_authorization_table
+    ALTER COLUMN create_auth TYPE BOOLEAN USING COALESCE(lower(trim(create_auth)) IN ('1', 'true', 't', 'y', 'yes'), FALSE),
+    ALTER COLUMN read_auth TYPE BOOLEAN USING COALESCE(lower(trim(read_auth)) IN ('1', 'true', 't', 'y', 'yes'), FALSE),
+    ALTER COLUMN update_auth TYPE BOOLEAN USING COALESCE(lower(trim(update_auth)) IN ('1', 'true', 't', 'y', 'yes'), FALSE),
+    ALTER COLUMN delete_auth TYPE BOOLEAN USING COALESCE(lower(trim(delete_auth)) IN ('1', 'true', 't', 'y', 'yes'), FALSE),
+    ALTER COLUMN download_auth TYPE BOOLEAN USING COALESCE(lower(trim(download_auth)) IN ('1', 'true', 't', 'y', 'yes'), FALSE);
+ALTER TABLE document_category_authorization_table
+    ALTER COLUMN create_auth SET DEFAULT FALSE, ALTER COLUMN create_auth SET NOT NULL,
+    ALTER COLUMN read_auth SET DEFAULT FALSE, ALTER COLUMN read_auth SET NOT NULL,
+    ALTER COLUMN update_auth SET DEFAULT FALSE, ALTER COLUMN update_auth SET NOT NULL,
+    ALTER COLUMN delete_auth SET DEFAULT FALSE, ALTER COLUMN delete_auth SET NOT NULL,
+    ALTER COLUMN download_auth SET DEFAULT FALSE, ALTER COLUMN download_auth SET NOT NULL;
+CREATE UNIQUE INDEX uq_document_category_authorization_role ON document_category_authorization_table (document_category_uuid, role_uuid)
+    WHERE deleted_at IS NULL;
+
+ALTER TABLE document_authorization_table
+    ALTER COLUMN create_auth TYPE BOOLEAN USING COALESCE(lower(trim(create_auth)) IN ('1', 'true', 't', 'y', 'yes'), FALSE),
+    ALTER COLUMN read_auth TYPE BOOLEAN USING COALESCE(lower(trim(read_auth)) IN ('1', 'true', 't', 'y', 'yes'), FALSE),
+    ALTER COLUMN update_auth TYPE BOOLEAN USING COALESCE(lower(trim(update_auth)) IN ('1', 'true', 't', 'y', 'yes'), FALSE),
+    ALTER COLUMN delete_auth TYPE BOOLEAN USING COALESCE(lower(trim(delete_auth)) IN ('1', 'true', 't', 'y', 'yes'), FALSE),
+    ALTER COLUMN download_auth TYPE BOOLEAN USING COALESCE(lower(trim(download_auth)) IN ('1', 'true', 't', 'y', 'yes'), FALSE);
+ALTER TABLE document_authorization_table
+    ALTER COLUMN create_auth SET DEFAULT FALSE, ALTER COLUMN create_auth SET NOT NULL,
+    ALTER COLUMN read_auth SET DEFAULT FALSE, ALTER COLUMN read_auth SET NOT NULL,
+    ALTER COLUMN update_auth SET DEFAULT FALSE, ALTER COLUMN update_auth SET NOT NULL,
+    ALTER COLUMN delete_auth SET DEFAULT FALSE, ALTER COLUMN delete_auth SET NOT NULL,
+    ALTER COLUMN download_auth SET DEFAULT FALSE, ALTER COLUMN download_auth SET NOT NULL;
+CREATE UNIQUE INDEX uq_document_authorization_role ON document_authorization_table (document_id, role_uuid)
+    WHERE deleted_at IS NULL;
+-- +goose StatementEnd
+
+-- +goose Down
+-- +goose StatementBegin
+DROP INDEX IF EXISTS uq_document_authorization_role;
+ALTER TABLE document_authorization_table
+    ALTER COLUMN create_auth DROP NOT NULL, ALTER COLUMN create_auth DROP DEFAULT,
+    ALTER COLUMN read_auth DROP NOT NULL, ALTER COLUMN read_auth DROP DEFAULT,
+    ALTER COLUMN update_auth DROP NOT NULL, ALTER COLUMN update_auth DROP DEFAULT,
+    ALTER COLUMN delete_auth DROP NOT NULL, ALTER COLUMN delete_auth DROP DEFAULT,
+    ALTER COLUMN download_auth DROP NOT NULL, ALTER COLUMN download_auth DROP DEFAULT;
+ALTER TABLE document_authorization_table
+    ALTER COLUMN create_auth TYPE VARCHAR(255) USING create_auth::text,
+    ALTER COLUMN read_auth TYPE VARCHAR(255) USING read_auth::text,
+    ALTER COLUMN update_auth TYPE VARCHAR(255) USING update_auth::text,
+    ALTER COLUMN delete_auth TYPE VARCHAR(255) USING delete_auth::text,
+    ALTER COLUMN download_auth TYPE VARCHAR(255) USING download_auth::text;
+DROP INDEX IF EXISTS uq_document_category_authorization_role;
+ALTER TABLE document_category_authorization_table
+    ALTER COLUMN create_auth DROP NOT NULL, ALTER COLUMN create_auth DROP DEFAULT,
+    ALTER COLUMN read_auth DROP NOT NULL, ALTER COLUMN read_auth DROP DEFAULT,
+    ALTER COLUMN update_auth DROP NOT NULL, ALTER COLUMN update_auth DROP DEFAULT,
+    ALTER COLUMN delete_auth DROP NOT NULL, ALTER COLUMN delete_auth DROP DEFAULT,
+    ALTER COLUMN download_auth DROP NOT NULL, ALTER COLUMN download_auth DROP DEFAULT;
+ALTER TABLE document_category_authorization_table
+    ALTER COLUMN create_auth TYPE VARCHAR(255) USING create_auth::text,
+    ALTER COLUMN read_auth TYPE VARCHAR(255) USING read_auth::text,
+    ALTER COLUMN update_auth TYPE VARCHAR(255) USING update_auth::text,
+    ALTER COLUMN delete_auth TYPE VARCHAR(255) USING delete_auth::text,
+    ALTER COLUMN download_auth TYPE VARCHAR(255) USING download_auth::text;
+ALTER TABLE document ALTER COLUMN document_status DROP DEFAULT;
+DROP INDEX IF EXISTS idx_document_client_uuid;
+ALTER TABLE document DROP COLUMN IF EXISTS client_uuid;
+-- +goose StatementEnd
+

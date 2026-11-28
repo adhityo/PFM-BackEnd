@@ -217,9 +217,11 @@ var ReferencedBy = map[string][]Ref{
 		{Table: "invoice", Column: "client_id"},
 		{Table: "marketing_agent", Column: "client_id"},
 		{Table: "member", Column: "client_id"},
+		{Table: "notification", Column: "client_id"},
 		{Table: "placement", Column: "client_id"},
 		{Table: "portfolio", Column: "client_id"},
 		{Table: "property_asset", Column: "client_id"},
+		{Table: "task", Column: "client_id"},
 	},
 	"country": {
 		{Table: "investor", Column: "country_id"},
@@ -452,6 +454,9 @@ var ReferencedBy = map[string][]Ref{
 	"sub_sector": {
 		{Table: "emitent", Column: "sub_sector_id"},
 		{Table: "stock", Column: "sub_sector_id"},
+	},
+	"synchronization_request": {
+		{Table: "synchronized_data", Column: "synchronization_request_id"},
 	},
 	"task": {
 		{Table: "task_assignment", Column: "task_id"},

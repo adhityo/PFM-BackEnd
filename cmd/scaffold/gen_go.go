@@ -158,6 +158,9 @@ func columnPlan(sp *Spec, t *Table, c Column) (*reqField, respField, error) {
 		rf.Type = "*netip.Addr"
 		req = &reqField{Col: c.Name, Name: goName(c.Name), Type: "string", JSON: c.Name, Validate: tags("ip"),
 			Param: "crud.IP(req." + goName(c.Name) + ")", TrimString: true}
+	case "jsonb":
+		// Payloads (e.g. synchronized_data.data_json) are returned as-is and never written by clients.
+		rf.Type = "json.RawMessage"
 	case "ARRAY":
 		if c.UDT != "_cidr" {
 			return nil, rf, fmt.Errorf("%s.%s: array %s belum didukung generator", t.Name, c.Name, c.UDT)
@@ -205,7 +208,7 @@ func imports(groups ...[]string) string {
 
 // genDTO renders internal/dto/<table>_gen.go: request, response and mapper.
 func genDTO(p *plan) string {
-	usesStrings, usesDecimal, usesHTTPX, usesNetip, usesCrud := false, false, false, false, false
+	usesStrings, usesDecimal, usesHTTPX, usesNetip, usesCrud, usesJSON := false, false, false, false, false, false
 	for _, f := range p.reqs {
 		usesStrings = usesStrings || f.TrimString
 	}
@@ -214,8 +217,12 @@ func genDTO(p *plan) string {
 		usesHTTPX = usesHTTPX || strings.Contains(f.Type, "httpx.")
 		usesNetip = usesNetip || strings.Contains(f.Type, "netip.")
 		usesCrud = usesCrud || strings.Contains(f.Expr, "crud.")
+		usesJSON = usesJSON || strings.Contains(f.Type, "json.")
 	}
 	std := []string{"time"}
+	if usesJSON {
+		std = append([]string{"encoding/json"}, std...)
+	}
 	if usesNetip {
 		std = append([]string{"net/netip"}, std...)
 	}
@@ -308,8 +315,9 @@ func genRepository(p *plan) string {
 	}
 
 	w("func (r %s) Get(ctx context.Context, id uuid.UUID) (%s, error) {\n", impl, p.rowType)
+	_, _, scopeField, scopeHelper := p.sp.scopeParam()
 	if p.sp.Scope != "" {
-		w("\trow, err := r.tx.Queries(ctx).Get%sByUUID(ctx, sqlc.Get%sByUUIDParams{Uuid: id, ScopeClientID: crud.ScopeClientID(ctx)})\n", p.camel, p.camel)
+		w("\trow, err := r.tx.Queries(ctx).Get%sByUUID(ctx, sqlc.Get%sByUUIDParams{Uuid: id, %s: %s})\n", p.camel, p.camel, scopeField, scopeHelper)
 	} else {
 		w("\trow, err := r.tx.Queries(ctx).Get%sByUUID(ctx, id)\n", p.camel)
 	}
@@ -318,9 +326,9 @@ func genRepository(p *plan) string {
 	w("func (r %s) List(ctx context.Context, q httpx.ListQuery) ([]%s, int64, error) {\n", impl, p.rowType)
 	var listParams, countArgs []string
 	if p.sp.Scope != "" {
-		w("\tscope := crud.ScopeClientID(ctx)\n")
-		listParams = append(listParams, "ScopeClientID: scope")
-		countArgs = append(countArgs, "ScopeClientID:scope")
+		w("\tscope := %s\n", scopeHelper)
+		listParams = append(listParams, scopeField+": scope")
+		countArgs = append(countArgs, scopeField+":scope")
 	}
 	if len(p.sp.Search) > 0 {
 		listParams = append(listParams, `Q: q.Like("q")`)
@@ -396,8 +404,11 @@ func genService(p *plan) (string, error) {
 		third = append(third, "github.com/google/uuid")
 	}
 	local := []string{"pfm-backend/internal/db/sqlc", "pfm-backend/internal/dto", "pfm-backend/internal/platform/crud"}
-	if len(p.sp.PII) > 0 {
-		local = append(local, "pfm-backend/internal/platform/security")
+	for _, col := range p.sp.PII { // only text columns are masked with security.MaskPII; others are cleared
+		if slices.ContainsFunc(p.resps, func(f respField) bool { return f.JSON == col && f.Type == "*string" }) {
+			local = append(local, "pfm-backend/internal/platform/security")
+			break
+		}
 	}
 	local = append(local, "pfm-backend/internal/repository")
 	w("%s", genHeader+"package service\n\n"+imports(std, third, local))
@@ -424,7 +435,14 @@ func genService(p *plan) (string, error) {
 		w("\t\tShared: true,\n")
 	}
 	w("\t\tSorts: []string{%s},\n\t\tDefaultSort: %q,\n\t\tFilters: []string{%s},\n", strings.Join(sorts, ", "), p.sp.DefaultSort, strings.Join(filters, ", "))
-	w("\t\tStore: repository.New%sRepository(d.TX),\n\t\tResponse: dto.%sFromRow,\n", p.gn, p.gn)
+	w("\t\tStore: repository.New%sRepository(%s),\n\t\tResponse: dto.%sFromRow,\n", p.gn, p.sp.txField(), p.gn)
+	if p.sp.inDocument() {
+		if p.sp.readOnly() {
+			w("\t\tAudit: d.DocAudit,\n")
+		} else {
+			w("\t\tTX: d.Docs,\n\t\tAudit: d.DocAudit,\n")
+		}
+	}
 	if len(p.sp.NestedUnder) > 0 {
 		w("\t\tNested: []crud.Nested{\n")
 		for _, col := range p.sp.NestedUnder {

@@ -199,6 +199,30 @@ Data dipisah agar kebocoran satu kredensial, dump, atau celah SQL injection tida
   efektif), lalu `/settle` (saldo unit, biaya perolehan rata-rata, riwayat `/member-portfolio-histories`; urut tanggal)
   dan `/cancel`.
 
+## Endpoint M6 (Dokumen, Tugas, Newsletter, Sinkronisasi)
+
+- **Dokumen** `/documents` (pfm_document): CRUD + `GET /{uuid}/download` (302 ke URL presigned). Akses = permission
+  `document:*` + client dalam scope + hak role: `document_category_authorization_table` (per kategori,
+  `/document-category-authorizations`, hanya user global) yang dapat ditimpa `document_authorization_table` (per
+  dokumen, `/document-authorizations`); tanpa baris hak = tidak boleh, ADMIN selalu boleh. Response membawa `rights`
+  (read/update/delete/download) untuk tombol UI. Pemilik maksimal satu (obligasi, subscription, investor, agen, trade
+  saham/reksa dana) dan harus terlihat oleh pembuat; client diturunkan dari pemilik. Pemilik & client tidak dapat
+  diubah; perubahan dicatat di `/documents/{uuid}/document-data-histories`. Unggah PDF dengan purpose `document.document`.
+- **Tugas** `/tasks` (per client; kosong = internal), `/task-assignments` (user aktif dari client tugas atau user
+  global; tugas internal hanya untuk user global), `/task-documents` (kebutuhan dokumen per kategori; `submitted` saat
+  dokumen ditautkan). `POST /tasks/{uuid}/status` (`open`/`in_progress`/`done`/`cancelled`). Penerima tugas:
+  `GET /me/tasks` dan `POST /me/task-assignments/{uuid}/done` tanpa permission tambahan.
+- **Newsletter** `/newsletters` (PDF + template email HTML opsional dengan `{{nama}}`, `{{newsletter}}`, `{{tautan}}`):
+  `POST /{uuid}/send` `{recipient_type: INVESTOR|AGENT|MEMBER, client_uuid}` membuat satu `notification` + email per
+  penerima ber-email (penerima yang sudah dikirimi dilewati); newsletter terkirim tidak dapat diubah.
+  `/notifications` (+ `/resend` membuat tautan baru) dan `/notification-download-counters`. Tautan unduh publik:
+  halaman frontend `/newsletter?token=…` → `GET /api/v1/public/newsletters/download?token=…` (rate limit 30/menit/IP,
+  menghitung unduhan, 302 ke PDF).
+- **Sinkronisasi** `/synchronization-requests` (hanya user global; `data_type` INVESTOR/MARKETING_AGENT/BOND/BOND_TRADE)
+  diproses proses API setiap 30 detik (bukan worker, karena user DB worker tidak boleh membaca data bisnis). Adapter
+  saat ini **dry-run**: setiap data dicatat di `/synchronized-data` (status `dry_run`) tanpa dikirim dan tanpa menandai
+  data sumber; `destination` diambil dari `configuration.proxy_api_url`. `POST /{uuid}/retry` untuk yang `failed`.
+
 ## Email akun (aktivasi & reset password)
 
 | Kejadian | Email ke user | Tautan frontend |

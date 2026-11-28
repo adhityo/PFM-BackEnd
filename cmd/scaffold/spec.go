@@ -34,13 +34,36 @@ type Spec struct {
 	Files       map[string]string           // *_file_id column -> upload purpose
 	NestedUnder []string                    // FK columns whose parent gets a nested list route
 	Kind        string                      // "" = writable CRUD, "read" = list/detail only
-	Import      bool                        // enable POST <path>/import (CSV)
+	// DB is the database of the table: "" = pfm_core, "document" = pfm_document
+	// (queries in queries/document, Deps.Docs, client scope by client_uuid).
+	DB     string
+	Import bool // enable POST <path>/import (CSV)
 	// Scope is an SQL expression (alias t) yielding the owning client_id; when
 	// set, reads are limited to the actor's client (PRD §12.3).
 	Scope string
 }
 
 func (sp *Spec) readOnly() bool { return sp.Kind == "read" }
+
+// inDocument reports whether the table lives in pfm_document.
+func (sp *Spec) inDocument() bool { return sp.DB == "document" }
+
+// scopeParam names the tenant filter of the queries: pfm_core tables compare
+// client ids, pfm_document tables client UUIDs (no FK across databases).
+func (sp *Spec) scopeParam() (param, typ, goField, helper string) {
+	if sp.inDocument() {
+		return "scope_client_uuid", "uuid", "ScopeClientUuid", "crud.ScopeClientUUID(ctx)"
+	}
+	return "scope_client_id", "bigint", "ScopeClientID", "crud.ScopeClientID(ctx)"
+}
+
+// txField is the Deps field holding the table's database.
+func (sp *Spec) txField() string {
+	if sp.inDocument() {
+		return "d.Docs"
+	}
+	return "d.TX"
+}
 
 // SnapFK fills a snapshot column from RefColumn of the row referenced by FKColumn.
 type SnapFK struct {

@@ -27,11 +27,11 @@ func countTables(t *testing.T, pool *pgxpool.Pool) int {
 // to a table of another database.
 func TestMigrationsRoundTrip(t *testing.T) {
 	want := map[string]struct{ migrations, tables int }{
-		db.Core:     {121, 115},
+		db.Core:     {122, 115},
 		db.Security: {11, 7},
 		db.Log:      {4, 1},
-		db.Document: {9, 7},
-		db.All:      {136, 126},
+		db.Document: {10, 7},
+		db.All:      {138, 126},
 	}
 	for _, name := range append(append([]string{}, db.Databases...), db.All) {
 		t.Run(name, func(t *testing.T) {

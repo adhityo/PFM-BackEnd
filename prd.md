@@ -901,6 +901,8 @@ Legenda operasi: L = list, G = get, C = create, U = update, D = delete (soft).
 | `POST` | `/api/v1/auth/activate` | Aktivasi akun / set password pertama (activation key sekali pakai) |
 | `POST` | `/api/v1/auth/change-password` | Ganti password (wajib password lama) |
 | `GET` | `/api/v1/me` | Profil dan permission user saat ini (dengan `ETag`) |
+| `GET` | `/api/v1/me/tasks` | Tugas yang ditugaskan ke user (tanpa `task:read`); `POST /api/v1/me/task-assignments/{uuid}/done` menyelesaikannya |
+| `GET` | `/api/v1/public/newsletters/download?token=` | Publik, rate limit: hitung unduhan newsletter lalu 302 ke PDF |
 | `PUT` | `/api/v1/me` | Ubah profil sendiri: `first_name`, `email` (`If-Match`; ganti email wajib `current_password`, pemberitahuan ke alamat lama) |
 | `POST` | `/api/v1/portfolios/setup` | Buat portofolio + mapping akun kelas aset, akun kas per jenis transaksi, rekening bank dalam 1 transaksi |
 | `GET` | `/api/v1/portfolio-overviews` | Daftar portofolio (parameter = `GET /portfolios`) + valuasi & alokasi terkini |
@@ -1267,12 +1269,16 @@ Kolom `action_query` **tidak** berisi SQL mentah; isinya route dan method.
 | 42 | Peta UI ↔ permission | Halaman memakai `<resource>:read`, tombol memakai kode aksinya; peta rute frontend → permission didefinisikan di frontend (`dashboard-nav`) | Perlu menu dinamis dari backend (`role.menu_url`)? |
 | 43 | Anti-eskalasi | Non-ADMIN tidak dapat mengelola role/user yang permission-nya melebihi dirinya, termasuk mencabut permission yang tidak ia miliki | Setuju, atau perlu peran "security officer" khusus? |
 | 44 | Email akun | Aktivasi, reset admin dan lupa password lewat email; tidak ada pendaftaran mandiri (user dibuat admin). Notifikasi "password diubah" belum dikirim | Perlu pendaftaran mandiri atau notifikasi perubahan password? |
+| 45 | Hak dokumen (M6) | Kolom `*_auth` legacy diubah ke BOOLEAN (`1/true/t/y/yes` = boleh). Hak efektif = baris per dokumen bila ada, selain itu baris per kategori; tanpa baris = tidak boleh; ADMIN semua. Hak kategori hanya diatur user global | Arti nilai `*_auth` legacy benar? Perlu hak default per role? |
+| 46 | Newsletter (M6) | Penerima = semua investor/agen/peserta (aktif & pensiun) ber-email dalam satu client; kanal email saja (SMS belum ada provider); satu notifikasi per penerima per newsletter | Perlu kanal SMS atau pemilihan penerima manual? |
+| 47 | Sinkronisasi (M6) | Kerangka + adapter dry-run (tidak mengirim, tidak menandai `is_synchronized`); dijalankan proses API | Spesifikasi API sistem tujuan (`proxy_api_url`), autentikasi, dan format payload? |
+| 48 | Tugas (M6) | Status tugas `open`/`in_progress`/`done`/`cancelled`, penugasan `assigned`/`done`, `priority_level` 1–3; tugas tanpa client = internal (hanya user global) | Arti kode status/prioritas legacy? |
 
 ---
 
 ## Lampiran A — Urutan Migrasi per Tabel
 
-136 file migrasi dalam 6 folder: `shared/` (1, fungsi bersama), `outbox/` (3), `core/` (117), `security/` (7), `log/` (3), dan `document/` (5). Isinya: 1 init, 120 tabel legacy, 2 tabel baru, migrasi pendukung M2–M5, outbox audit (00128), kolom `source` log (00129), metadata katalog permission (00130), antrean email (00131), waktu terbit kunci aktivasi (00132), view valuasi `portfolio_holding` (00133), serta isolasi data per client (00134–00136). Kolom "Bergantung pada" berisi tabel yang di-referensikan FK di database yang sama, dan nomornya selalu lebih kecil. Referensi ke database lain ditandai *(UUID, pfm_x)* dan tidak memakai FK.
+138 file migrasi dalam 6 folder: `shared/` (1, fungsi bersama), `outbox/` (3), `core/` (118), `security/` (7), `log/` (3), dan `document/` (6). Isinya: 1 init, 120 tabel legacy, 2 tabel baru, migrasi pendukung M2–M5, outbox audit (00128), kolom `source` log (00129), metadata katalog permission (00130), antrean email (00131), waktu terbit kunci aktivasi (00132), view valuasi `portfolio_holding` (00133), isolasi data per client (00134–00136), serta dukungan M6 (00137–00138). Kolom "Bergantung pada" berisi tabel yang di-referensikan FK di database yang sama, dan nomornya selalu lebih kecil. Referensi ke database lain ditandai *(UUID, pfm_x)* dan tidak memakai FK.
 
 | No | File migrasi | Tabel | Modul | Bergantung pada |
 |---|---|---|---|---|
@@ -1412,6 +1418,8 @@ Kolom `action_query` **tidak** berisi SQL mentah; isinya route dan method.
 | 00134 | `core/00134_client_scope.sql` | kolom `client_id` di `investor`, `marketing_agent`, `placement`, `property_asset`, `crypto_trade_plan`, `benefit_payout_batch`; unique periode batch per client | bond, portfolio, pension | client, investor, marketing_agent, placement, property_asset, crypto_trade_plan, benefit_payout_batch |
 | 00135 | `outbox/00135_audit_outbox_client.sql` | kolom `audit_outbox.client_uuid` | audit | audit_outbox |
 | 00136 | `log/00136_activity_log_client.sql` | kolom `activity_log.client_uuid` + index | audit | activity_log |
+| 00137 | `core/00137_workflow_support.sql` | `client_id` di `task` & `notification`, token unduh notifikasi, kolom proses sinkronisasi, `synchronized_data.synchronization_request_id` | workflow, integration | task, task_assignment, newsletter, notification, synchronization_request, synchronized_data, client |
+| 00138 | `document/00138_document_authorization.sql` | kolom `*_auth` → BOOLEAN, unik hak per role, `document.client_uuid` | document | document, document_authorization_table, document_category_authorization_table |
 
 
 ## Lampiran B — DDL PostgreSQL Lengkap

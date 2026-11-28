@@ -67,7 +67,11 @@ func run(args []string) error {
 			for _, c := range append(append(append([]string{}, sp.Required...), sp.Search...), sp.ReadOnly...) {
 				mustColumn(t, c, sp.Table)
 			}
-			sqlPath := filepath.Join("internal/db/queries/core", sp.Table+".sql")
+			dir := "internal/db/queries/core"
+			if sp.inDocument() {
+				dir = "internal/db/queries/document"
+			}
+			sqlPath := filepath.Join(dir, sp.Table+".sql")
 			if err := guardGenerated(sqlPath); err != nil {
 				return err
 			}

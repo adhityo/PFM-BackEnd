@@ -52,8 +52,8 @@ func (l *ActorLoader) LoadActor(ctx context.Context, userUUID, sessionID uuid.UU
 	if !active {
 		return auth.Actor{}, apperr.Unauthenticated("sesi telah berakhir")
 	}
-	a := auth.Actor{UserID: c.ID, UserUUID: c.UUID, Username: c.Username, RoleID: c.RoleID, RoleCode: c.RoleCode,
-		ClientUUID: c.ClientUUID}
+	a := auth.Actor{UserID: c.ID, UserUUID: c.UUID, Username: c.Username, RoleID: c.RoleID, RoleUUID: c.RoleUUID,
+		RoleCode: c.RoleCode, ClientUUID: c.ClientUUID}
 	if c.ClientUUID != nil {
 		id, err := l.clientID(ctx, *c.ClientUUID)
 		if err != nil {

@@ -87,6 +87,14 @@ func (s *S3DocumentStorage) PresignGet(ctx context.Context, key, downloadName st
 	return req.URL, nil
 }
 
+func (s *S3DocumentStorage) Get(ctx context.Context, key string) (io.ReadCloser, error) {
+	out, err := s.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.cfg.Bucket), Key: aws.String(key)})
+	if err != nil {
+		return nil, fmt.Errorf("s3 get: %w", err)
+	}
+	return out.Body, nil
+}
+
 func (s *S3DocumentStorage) Delete(ctx context.Context, key string) error {
 	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(s.cfg.Bucket), Key: aws.String(key)})
 	if err != nil {

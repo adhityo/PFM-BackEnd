@@ -57,3 +57,7 @@ RETURNING id;
 
 -- name: GetRoleByUUIDForUpdate :one
 SELECT * FROM role WHERE uuid = $1 AND deleted_at IS NULL FOR UPDATE;
+
+-- name: GetRoleIDByUUID :one
+-- Existence check for references from other databases (document rights, M6).
+SELECT id FROM role WHERE uuid = $1 AND deleted_at IS NULL;

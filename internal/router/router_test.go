@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"image"
 	"image/png"
 	"io"
@@ -49,6 +50,15 @@ func (f *fakeDocs) Put(_ context.Context, key string, r io.Reader, _ int64, _, _
 }
 func (f *fakeDocs) PresignGet(_ context.Context, key, _ string, _ time.Duration) (string, error) {
 	return "https://s3.example.test/test-bucket/" + key + "?X-Amz-Signature=test", nil
+}
+func (f *fakeDocs) Get(_ context.Context, key string) (io.ReadCloser, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	b, ok := f.objs[key]
+	if !ok {
+		return nil, errors.New("object not found")
+	}
+	return io.NopCloser(bytes.NewReader(b)), nil
 }
 func (f *fakeDocs) Delete(_ context.Context, key string) error {
 	f.mu.Lock()

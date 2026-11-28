@@ -35,7 +35,8 @@ func genSQL(sp *Spec, t *Table) string {
 	where = append(where, "t.deleted_at IS NULL")
 	scope := ""
 	if sp.Scope != "" {
-		scope = fmt.Sprintf("(sqlc.narg('scope_client_id')::bigint IS NULL OR %s = sqlc.narg('scope_client_id'))", sp.Scope)
+		param, typ, _, _ := sp.scopeParam()
+		scope = fmt.Sprintf("(sqlc.narg('%[1]s')::%[2]s IS NULL OR %[3]s = sqlc.narg('%[1]s'))", param, typ, sp.Scope)
 		where = append(where, scope)
 	}
 	if len(sp.Search) > 0 {

@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -17,6 +18,7 @@ import (
 	"pfm-backend/internal/platform/security"
 	"pfm-backend/internal/platform/storage"
 	"pfm-backend/internal/router"
+	"pfm-backend/internal/service"
 )
 
 func main() {
@@ -68,10 +70,32 @@ func run() error {
 		Hasher: security.NewPasswordHasher(security.DefaultArgon2Params),
 	})
 
+	// Synchronization requests run here, not in the worker: they read business
+	// data, which the worker's database user deliberately cannot.
+	go runSync(ctx, service.NewSyncProcessor(database.NewTxManager(pools.Core), service.DryRunSyncer{}, log), log)
+
 	log.Info("starting api", "addr", cfg.HTTPAddr, "env", cfg.AppEnv)
 	return app.Listen(cfg.HTTPAddr, fiber.ListenConfig{
 		GracefulContext:       ctx,
 		ShutdownTimeout:       30 * time.Second,
 		DisableStartupMessage: true,
 	})
+}
+
+// runSync processes pending synchronization requests every 30 seconds until ctx ends.
+func runSync(ctx context.Context, p *service.SyncProcessor, log *slog.Logger) {
+	t := time.NewTicker(30 * time.Second)
+	defer t.Stop()
+	for {
+		if n, err := p.ProcessDue(ctx); err != nil {
+			log.Error("sinkronisasi", "err", err)
+		} else if n > 0 {
+			log.Info("sinkronisasi diproses", "jumlah", n)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }

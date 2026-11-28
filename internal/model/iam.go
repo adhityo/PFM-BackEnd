@@ -47,6 +47,7 @@ type Credential struct {
 	LockedUntil  *time.Time
 	RoleID       *int64
 	RoleCode     string
+	RoleUUID     *uuid.UUID
 	ClientUUID   *uuid.UUID // client in pfm_core
 }
 

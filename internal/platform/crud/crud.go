@@ -77,6 +77,10 @@ type Resource[Row, Req, Resp any] struct {
 	Nested []Nested
 	// Mask hides PII for actors without pii:read (PRD §12.2).
 	Mask func(ctx context.Context, r *Resp)
+	// TX and Audit replace Env.TX/Env.Audit (pfm_core) for tables of another
+	// database, so locks, reference checks and audit run where the table lives.
+	TX    *database.TxManager
+	Audit *audit.Recorder
 }
 
 // FileField describes a *_file_uuid request field backed by file_object.
@@ -107,6 +111,7 @@ type ReadResource[Row, Resp any] struct {
 	Response    func(Row) Resp
 	Nested      []Nested
 	Mask        func(ctx context.Context, r *Resp)
+	Audit       *audit.Recorder // replaces Env.Audit for tables of another database
 }
 
 // Env carries the shared dependencies needed to mount resources.
@@ -157,6 +162,28 @@ func ScopeClientID(ctx context.Context) *int64 {
 	return a.ScopeClientID()
 }
 
+// service binds the resource to its database (Env defaults to pfm_core).
+func (r Resource[Row, Req, Resp]) service(env Env) *service[Row, Req, Resp] {
+	s := &service[Row, Req, Resp]{res: r, tx: env.TX, audit: env.Audit, files: env.Files}
+	if r.TX != nil {
+		s.tx = r.TX
+	}
+	if r.Audit != nil {
+		s.audit = r.Audit
+	}
+	return s
+}
+
+// ScopeClientUUID is ScopeClientID for tables that reference the client by
+// UUID (pfm_document).
+func ScopeClientUUID(ctx context.Context) *uuid.UUID {
+	a, ok := auth.ActorFrom(ctx)
+	if !ok {
+		return nil
+	}
+	return a.ScopeClientUUID()
+}
+
 // Permissions returns <table>:read|create|update|delete.
 func (r Resource[Row, Req, Resp]) Permissions() []auth.Permission {
 	return auth.InModule(r.Module, auth.CRUD(r.Table, r.Label)...)
@@ -164,7 +191,7 @@ func (r Resource[Row, Req, Resp]) Permissions() []auth.Permission {
 
 // Register mounts the standard routes of PRD §10.3.
 func (r Resource[Row, Req, Resp]) Register(env Env) {
-	s := &service[Row, Req, Resp]{res: r, tx: env.TX, audit: env.Audit, files: env.Files}
+	s := r.service(env)
 	h := &handler[Row, Req, Resp]{svc: s, v: env.Validator}
 	read, create, update, del := r.Table+":read", r.Table+":create", r.Table+":update", r.Table+":delete"
 
@@ -189,7 +216,11 @@ func (r ReadResource[Row, Resp]) Permissions() []auth.Permission {
 
 // Register mounts list, detail and nested list routes.
 func (r ReadResource[Row, Resp]) Register(env Env) {
-	h := &readHandler[Row, Resp]{res: r, audit: env.Audit}
+	rec := env.Audit
+	if r.Audit != nil {
+		rec = r.Audit
+	}
+	h := &readHandler[Row, Resp]{res: r, audit: rec}
 	read := r.Table + ":read"
 	g := env.Router.Group(r.Path)
 	g.Get("", read, h.list)
@@ -226,14 +257,14 @@ func (r Resource[Row, Req, Resp]) Insert(ctx context.Context, env Env, req Req, 
 	if err != nil {
 		return resp, meta, err
 	}
-	s := &service[Row, Req, Resp]{res: r, tx: env.TX, audit: env.Audit, files: env.Files}
-	err = env.TX.WithinTx(ctx, func(ctx context.Context) error {
+	s := r.service(env)
+	err = s.tx.WithinTx(ctx, func(ctx context.Context) error {
 		row, err := s.insert(ctx, req, actor.AuditName())
 		if err != nil {
 			return err
 		}
 		meta, resp = r.Store.Meta(row), r.Response(row)
-		present(ctx, env.Audit, r.Table, r.Mask, &resp)
+		present(ctx, s.audit, r.Table, r.Mask, &resp)
 		return s.record(ctx, "create", meta.UUID, "", route)
 	})
 	return resp, meta, err

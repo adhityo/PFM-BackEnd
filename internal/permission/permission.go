@@ -77,6 +77,15 @@ const (
 	PayoutCancel          = "benefit_payout_batch:cancel"
 	UnitTransactionSettle = "member_portfolio_transaction:settle"
 	UnitTransactionCancel = "member_portfolio_transaction:cancel"
+
+	DocumentRead       = "document:read"
+	DocumentCreate     = "document:create"
+	DocumentUpdate     = "document:update"
+	DocumentDelete     = "document:delete"
+	TaskUpdate         = "task:update"
+	NewsletterSend     = "newsletter:send"
+	NotificationResend = "notification:resend"
+	SyncRetry          = "synchronization_request:retry"
 )
 
 // TradeActions are the action permissions of every trade table.
@@ -84,14 +93,17 @@ var TradeActions = []string{"settle", "cancel", "reverse"}
 
 // Permission catalog modules (auth.Permission.Module), in display order.
 const (
-	ModuleSystem     = "system"
-	ModuleMasterdata = "masterdata"
-	ModuleMarket     = "market"
-	ModulePortfolio  = "portfolio"
-	ModuleAccounting = "accounting"
-	ModuleTrading    = "trading"
-	ModuleBond       = "bond"
-	ModulePension    = "pension"
+	ModuleSystem      = "system"
+	ModuleMasterdata  = "masterdata"
+	ModuleMarket      = "market"
+	ModulePortfolio   = "portfolio"
+	ModuleAccounting  = "accounting"
+	ModuleTrading     = "trading"
+	ModuleBond        = "bond"
+	ModulePension     = "pension"
+	ModuleDocument    = "document"
+	ModuleWorkflow    = "workflow"
+	ModuleIntegration = "integration"
 	// ModuleCustom holds actions created through the API, e.g. frontend-only
 	// switches such as "dashboard_widget:view". The backend never requires them.
 	ModuleCustom = "custom"
@@ -101,7 +113,8 @@ const (
 var Modules = []struct{ Code, Label string }{
 	{ModuleSystem, "Sistem & Keamanan"}, {ModuleMasterdata, "Master Data"}, {ModuleMarket, "Instrumen Pasar"},
 	{ModulePortfolio, "Portofolio"}, {ModuleAccounting, "Akuntansi"}, {ModuleTrading, "Trading"},
-	{ModuleBond, "Obligasi"}, {ModulePension, "Dana Pensiun"}, {ModuleCustom, "Kustom"},
+	{ModuleBond, "Obligasi"}, {ModulePension, "Dana Pensiun"}, {ModuleDocument, "Dokumen"}, {ModuleWorkflow, "Tugas & Notifikasi"},
+	{ModuleIntegration, "Integrasi"}, {ModuleCustom, "Kustom"},
 }
 
 // ResourceLabels labels resources without a CRUD resource of their own
@@ -109,7 +122,7 @@ var Modules = []struct{ Code, Label string }{
 var ResourceLabels = map[string]string{
 	"app_user": "pengguna", "role": "role", "role_action": "permission role", "action": "katalog permission",
 	"activity_log": "log aktivitas", "pii": "data pribadi", "file_object": "file", "configuration": "konfigurasi",
-	"finance_transaction": "jurnal",
+	"finance_transaction": "jurnal", "document": "dokumen",
 }
 
 var tradeVerbs = map[string]string{"settle": "Settle", "cancel": "Batalkan", "reverse": "Balik"}
@@ -183,6 +196,14 @@ func Static() []auth.Permission {
 		auth.Permission{Code: PayoutCancel, Name: "Batalkan batch pembayaran manfaat"},
 		auth.Permission{Code: UnitTransactionSettle, Name: "Settle transaksi unit peserta"},
 		auth.Permission{Code: UnitTransactionCancel, Name: "Batalkan transaksi unit peserta"},
+	)...)
+	p = append(p, auth.InModule(ModuleDocument, auth.CRUD("document", "dokumen")...)...)
+	p = append(p, auth.InModule(ModuleWorkflow,
+		auth.Permission{Code: NewsletterSend, Name: "Kirim newsletter"},
+		auth.Permission{Code: NotificationResend, Name: "Kirim ulang notifikasi"},
+	)...)
+	p = append(p, auth.InModule(ModuleIntegration,
+		auth.Permission{Code: SyncRetry, Name: "Ulangi permintaan sinkronisasi"},
 	)...)
 	return p
 }

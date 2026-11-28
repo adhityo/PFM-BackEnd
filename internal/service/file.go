@@ -178,6 +178,44 @@ func (s *FileService) OpenImage(ctx context.Context, id uuid.UUID) (model.FileOb
 	return o, rc, nil
 }
 
+// PresignByID returns a short-lived URL of a stored document for a caller that
+// already checked access through the owning record (e.g. DocumentService).
+func (s *FileService) PresignByID(ctx context.Context, id int64) (string, error) {
+	o, err := s.tx.Queries(ctx).GetFileObjectByID(ctx, id)
+	if err != nil {
+		return "", database.MapError("get file", err)
+	}
+	if o.Status == "quarantined" || o.Category != model.FileCategoryDocument {
+		return "", apperr.ErrNotFound
+	}
+	return s.docs.PresignGet(ctx, o.ObjectKey, o.OriginalName, s.presignTTL)
+}
+
+// PresignByUUID is PresignByID for references held by UUID (pfm_core tables).
+func (s *FileService) PresignByUUID(ctx context.Context, id uuid.UUID) (string, error) {
+	o, err := s.repo.GetByUUID(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if o.Status != "active" || o.Category != model.FileCategoryDocument {
+		return "", apperr.ErrNotFound
+	}
+	return s.docs.PresignGet(ctx, o.ObjectKey, o.OriginalName, s.presignTTL)
+}
+
+// OpenDocument opens an attached document for server-side use (e.g. an email
+// template); the caller checked access through the owning record.
+func (s *FileService) OpenDocument(ctx context.Context, id uuid.UUID) (io.ReadCloser, error) {
+	o, err := s.repo.GetByUUID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if o.Status != "active" || o.Category != model.FileCategoryDocument {
+		return nil, apperr.ErrNotFound
+	}
+	return s.docs.Get(ctx, o.ObjectKey)
+}
+
 // DownloadURL returns a short-lived presigned URL for a document and audits the access.
 func (s *FileService) DownloadURL(ctx context.Context, id uuid.UUID) (string, error) {
 	o, err := s.Get(ctx, id)

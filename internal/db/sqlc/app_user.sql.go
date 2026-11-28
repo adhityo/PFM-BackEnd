@@ -123,9 +123,39 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 	return i, err
 }
 
+const getAssignee = `-- name: GetAssignee :one
+SELECT id, uuid, username, email, first_name, status, client_uuid FROM app_user WHERE uuid = $1 AND deleted_at IS NULL
+`
+
+type GetAssigneeRow struct {
+	ID         int64
+	Uuid       uuid.UUID
+	Username   *string
+	Email      *string
+	FirstName  *string
+	Status     *int16
+	ClientUuid *uuid.UUID
+}
+
+// A user to whom a task is assigned (M6): must exist; status and client are checked by the service.
+func (q *Queries) GetAssignee(ctx context.Context, argUuid uuid.UUID) (GetAssigneeRow, error) {
+	row := q.db.QueryRow(ctx, getAssignee, argUuid)
+	var i GetAssigneeRow
+	err := row.Scan(
+		&i.ID,
+		&i.Uuid,
+		&i.Username,
+		&i.Email,
+		&i.FirstName,
+		&i.Status,
+		&i.ClientUuid,
+	)
+	return i, err
+}
+
 const getUserAuthByID = `-- name: GetUserAuthByID :one
 SELECT u.id, u.uuid, u.username, u.email, u.status, u.password_hash, u.failed_login_count,
-       u.locked_until, u.role_id, r.role_code, u.client_uuid
+       u.locked_until, u.role_id, r.role_code, u.client_uuid, r.uuid AS role_uuid
 FROM app_user u
 LEFT JOIN role r ON r.id = u.role_id AND r.deleted_at IS NULL
 WHERE u.id = $1 AND u.deleted_at IS NULL
@@ -143,6 +173,7 @@ type GetUserAuthByIDRow struct {
 	RoleID           *int64
 	RoleCode         *string
 	ClientUuid       *uuid.UUID
+	RoleUuid         *uuid.UUID
 }
 
 func (q *Queries) GetUserAuthByID(ctx context.Context, id int64) (GetUserAuthByIDRow, error) {
@@ -160,13 +191,14 @@ func (q *Queries) GetUserAuthByID(ctx context.Context, id int64) (GetUserAuthByI
 		&i.RoleID,
 		&i.RoleCode,
 		&i.ClientUuid,
+		&i.RoleUuid,
 	)
 	return i, err
 }
 
 const getUserAuthByLogin = `-- name: GetUserAuthByLogin :one
 SELECT u.id, u.uuid, u.username, u.email, u.status, u.password_hash, u.failed_login_count,
-       u.locked_until, u.role_id, r.role_code, u.client_uuid
+       u.locked_until, u.role_id, r.role_code, u.client_uuid, r.uuid AS role_uuid
 FROM app_user u
 LEFT JOIN role r ON r.id = u.role_id AND r.deleted_at IS NULL
 WHERE (lower(u.username) = lower($1::text) OR lower(u.email) = lower($1::text))
@@ -187,6 +219,7 @@ type GetUserAuthByLoginRow struct {
 	RoleID           *int64
 	RoleCode         *string
 	ClientUuid       *uuid.UUID
+	RoleUuid         *uuid.UUID
 }
 
 func (q *Queries) GetUserAuthByLogin(ctx context.Context, login string) (GetUserAuthByLoginRow, error) {
@@ -204,13 +237,14 @@ func (q *Queries) GetUserAuthByLogin(ctx context.Context, login string) (GetUser
 		&i.RoleID,
 		&i.RoleCode,
 		&i.ClientUuid,
+		&i.RoleUuid,
 	)
 	return i, err
 }
 
 const getUserAuthByUUID = `-- name: GetUserAuthByUUID :one
 SELECT u.id, u.uuid, u.username, u.email, u.status, u.password_hash, u.failed_login_count,
-       u.locked_until, u.role_id, r.role_code, u.client_uuid
+       u.locked_until, u.role_id, r.role_code, u.client_uuid, r.uuid AS role_uuid
 FROM app_user u
 LEFT JOIN role r ON r.id = u.role_id AND r.deleted_at IS NULL
 WHERE u.uuid = $1 AND u.deleted_at IS NULL
@@ -228,6 +262,7 @@ type GetUserAuthByUUIDRow struct {
 	RoleID           *int64
 	RoleCode         *string
 	ClientUuid       *uuid.UUID
+	RoleUuid         *uuid.UUID
 }
 
 func (q *Queries) GetUserAuthByUUID(ctx context.Context, argUuid uuid.UUID) (GetUserAuthByUUIDRow, error) {
@@ -245,6 +280,7 @@ func (q *Queries) GetUserAuthByUUID(ctx context.Context, argUuid uuid.UUID) (Get
 		&i.RoleID,
 		&i.RoleCode,
 		&i.ClientUuid,
+		&i.RoleUuid,
 	)
 	return i, err
 }

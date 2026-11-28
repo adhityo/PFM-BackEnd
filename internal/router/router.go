@@ -47,7 +47,10 @@ func crudResources(d service.Deps) []crud.Registrar {
 	out = append(out, service.AccountingResources(d)...)
 	out = append(out, service.TradingResources(d)...)
 	out = append(out, service.BondResources(d)...)
-	return append(out, service.PensionResources(d)...)
+	out = append(out, service.PensionResources(d)...)
+	out = append(out, service.WorkflowResources(d)...)
+	out = append(out, service.IntegrationResources(d)...)
+	return append(out, service.DocumentResources(d)...)
 }
 
 // ImageStore is the local image storage with a readiness probe.
@@ -172,7 +175,7 @@ func build(d Deps) (*fiber.App, *auth.Router) {
 	logSvc := service.NewActivityLogService(repository.NewActivityLogRepository(logs))
 	fileSvc := service.NewFileService(docs, repository.NewFileObjectRepository(docs), d.Images, d.Docs, docRec, d.Log, cfg.S3PresignTTL)
 	configSvc := service.NewConfigurationService(tx, repository.NewConfigurationRepository(tx), fileSvc, rec)
-	deps := service.Deps{TX: tx, Security: sec, Files: fileSvc}
+	deps := service.Deps{TX: tx, Security: sec, Docs: docs, DocAudit: docRec, Files: fileSvc}
 	fileSvc.UseOwners(tx, service.FileOwners(deps))
 
 	app.Get("/healthz", func(c fiber.Ctx) error { return c.JSON(fiber.Map{"status": "ok"}) })
@@ -195,6 +198,14 @@ func build(d Deps) (*fiber.App, *auth.Router) {
 	handler.NewFileHandler(fileSvc).Register(api)
 	handler.NewConfigurationHandler(v, configSvc).Register(api)
 	handler.NewPortfolioTxHandler(v, service.NewPortfolioTxService(tx, rec)).Register(api)
+	handler.NewDocumentHandler(v, service.NewDocumentService(deps)).Register(api)
+	// Newsletter emails are queued in pfm_core and sent by the worker.
+	downloadLimiter := limiter.New(limiter.Config{
+		Max:          30,
+		Expiration:   time.Minute,
+		LimitReached: func(fiber.Ctx) error { return fiber.ErrTooManyRequests },
+	})
+	handler.NewWorkflowHandler(v, service.NewWorkflowService(deps, rec, mail.NewQueue(tx), cfg.FrontendBaseURL)).Register(api, downloadLimiter)
 	handler.NewPortfolioSetupHandler(v, service.NewPortfolioSetupService(deps, rec, v)).Register(api)
 	handler.NewPortfolioValuationHandler(service.NewPortfolioValuationService(tx), service.PortfolioResource(deps).ParseList).Register(api)
 	journals := service.NewJournalService(tx)

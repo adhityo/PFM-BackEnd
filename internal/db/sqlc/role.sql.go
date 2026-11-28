@@ -173,6 +173,18 @@ func (q *Queries) GetRoleByUUIDForUpdate(ctx context.Context, argUuid uuid.UUID)
 	return i, err
 }
 
+const getRoleIDByUUID = `-- name: GetRoleIDByUUID :one
+SELECT id FROM role WHERE uuid = $1 AND deleted_at IS NULL
+`
+
+// Existence check for references from other databases (document rights, M6).
+func (q *Queries) GetRoleIDByUUID(ctx context.Context, argUuid uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, getRoleIDByUUID, argUuid)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const listRoles = `-- name: ListRoles :many
 SELECT id, uuid, description, role_code, role_name, menu_url, status, created_at, created_by, updated_at, updated_by, deleted_at, deleted_by FROM role
 WHERE deleted_at IS NULL

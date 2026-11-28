@@ -45,7 +45,7 @@ type credentialRow interface {
 func toCredential[T credentialRow](row T) model.Credential {
 	r := sqlc.GetUserAuthByLoginRow(row)
 	c := model.Credential{ID: r.ID, UUID: r.Uuid, Username: deref(r.Username), PasswordHash: r.PasswordHash,
-		LockedUntil: r.LockedUntil, RoleID: r.RoleID, RoleCode: deref(r.RoleCode), ClientUUID: r.ClientUuid}
+		LockedUntil: r.LockedUntil, RoleID: r.RoleID, RoleCode: deref(r.RoleCode), RoleUUID: r.RoleUuid, ClientUUID: r.ClientUuid}
 	if r.Status != nil {
 		c.Status = *r.Status
 	}

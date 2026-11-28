@@ -1042,19 +1042,20 @@ type Document struct {
 	UpdatedBy            *string
 	DeletedAt            *time.Time
 	DeletedBy            *string
+	ClientUuid           *uuid.UUID
 }
 
 type DocumentAuthorizationTable struct {
 	ID                 int64
 	Uuid               uuid.UUID
 	AuthorizationNotes *string
-	CreateAuth         *string
-	DeleteAuth         *string
-	DownloadAuth       *string
-	ReadAuth           *string
+	CreateAuth         bool
+	DeleteAuth         bool
+	DownloadAuth       bool
+	ReadAuth           bool
 	RequestNotes       *string
 	Status             *int16
-	UpdateAuth         *string
+	UpdateAuth         bool
 	DocumentID         *int64
 	RoleUuid           *uuid.UUID
 	CreatedAt          time.Time
@@ -1083,12 +1084,12 @@ type DocumentCategoryAuthorizationTable struct {
 	ID                   int64
 	Uuid                 uuid.UUID
 	AuthorizationNotes   *string
-	CreateAuth           *string
-	DeleteAuth           *string
-	DownloadAuth         *string
-	ReadAuth             *string
+	CreateAuth           bool
+	DeleteAuth           bool
+	DownloadAuth         bool
+	ReadAuth             bool
 	Status               *int16
-	UpdateAuth           *string
+	UpdateAuth           bool
 	DocumentCategoryUuid *uuid.UUID
 	RoleUuid             *uuid.UUID
 	CreatedAt            time.Time
@@ -1895,6 +1896,8 @@ type Notification struct {
 	UpdatedBy          *string
 	DeletedAt          *time.Time
 	DeletedBy          *string
+	ClientID           *int64
+	TrackingTokenHash  *string
 }
 
 type NotificationDownloadCounter struct {
@@ -2611,22 +2614,27 @@ type SynchronizationRequest struct {
 	UpdatedBy             *string
 	DeletedAt             *time.Time
 	DeletedBy             *string
+	Attempts              int16
+	LastError             *string
+	ProcessedAt           *time.Time
 }
 
 type SynchronizedDatum struct {
-	ID          int64
-	Uuid        uuid.UUID
-	DataJson    json.RawMessage
-	DataName    *string
-	DataNumber  *string
-	Description *string
-	Status      *int16
-	CreatedAt   time.Time
-	CreatedBy   *string
-	UpdatedAt   time.Time
-	UpdatedBy   *string
-	DeletedAt   *time.Time
-	DeletedBy   *string
+	ID                       int64
+	Uuid                     uuid.UUID
+	DataJson                 json.RawMessage
+	DataName                 *string
+	DataNumber               *string
+	Description              *string
+	Status                   *int16
+	CreatedAt                time.Time
+	CreatedBy                *string
+	UpdatedAt                time.Time
+	UpdatedBy                *string
+	DeletedAt                *time.Time
+	DeletedBy                *string
+	SynchronizationRequestID *int64
+	ReferenceUuid            *uuid.UUID
 }
 
 type Task struct {
@@ -2644,6 +2652,7 @@ type Task struct {
 	UpdatedBy     *string
 	DeletedAt     *time.Time
 	DeletedBy     *string
+	ClientID      *int64
 }
 
 type TaskAssignment struct {
