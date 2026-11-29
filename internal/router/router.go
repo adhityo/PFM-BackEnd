@@ -208,6 +208,7 @@ func build(d Deps) (*fiber.App, *auth.Router) {
 	handler.NewWorkflowHandler(v, service.NewWorkflowService(deps, rec, mail.NewQueue(tx), cfg.FrontendBaseURL)).Register(api, downloadLimiter)
 	handler.NewPortfolioSetupHandler(v, service.NewPortfolioSetupService(deps, rec, v)).Register(api)
 	handler.NewPortfolioValuationHandler(service.NewPortfolioValuationService(tx), service.PortfolioResource(deps).ParseList).Register(api)
+	handler.NewDashboardHandler(service.NewDashboardService(tx)).Register(api)
 	journals := service.NewJournalService(tx)
 	handler.NewAccountingHandler(v, service.NewAccountingService(tx, journals, rec)).Register(api)
 	handler.NewTradeHandler(service.NewTradeService(tx, journals, rec)).Register(api)

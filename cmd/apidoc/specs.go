@@ -232,6 +232,17 @@ var specs = func() map[string]spec {
 				filter("client_uuid", "{{clientUuid}}", "filter client"), filter("investment_manager_uuid", "{{investmentManagerUuid}}", "filter manajer investasi"),
 				filter("parent_portfolio_uuid", "", "filter induk portofolio")),
 			Desc: "Daftar portofolio (parameter sama dengan `GET /portfolios`) beserta `valuation` dan `allocation` terkini per kelas aset, untuk halaman daftar/dashboard."},
+		"GET /dashboard": {Name: "Ringkasan beranda", Table: "dashboard", Resp: dto.DashboardResponse{},
+			Desc: "Seluruh data beranda dalam satu request; cukup sesi valid. Tiap bagian bernilai `null` bila aktor tidak " +
+				"memegang permission bacanya, dan kosong (`[]`/0) bila boleh dibaca tetapi belum ada data: " +
+				"`funds` (`portfolio:read`: total valuasi, alokasi per kelas aset, 5 portofolio terbesar), " +
+				"`deposito_maturities` (`deposito_portfolio:read`: penempatan terbuka, jatuh tempo 7/30/90 hari, 13 minggu, 10 terdekat), " +
+				"`indices` (`indices:read` + `indices_history:read`: 4 indeks, IHSG/COMPOSITE/JCI dulu; indeks pertama 100 titik, lainnya 30), " +
+				"`stock_moves` (`stock_history:read`: naik/turun/tetap dan 5 saham naik & turun terbesar pada tanggal bursa terakhir), " +
+				"`mutual_funds` (`mutual_fund:read`: 5 dana kelolaan terbesar; deret NAV 30 titik bila `mutual_fund_history:read`), " +
+				"`deposito_rates` (`deposito:read`: 6 suku bunga tertinggi), dan `data_dates` (tanggal data pasar terbaru per sumber " +
+				"yang boleh dibaca; `stale` bila lebih dari 4 hari). Portofolio dan penempatan mengikuti scope client; data pasar global. " +
+				"`as_of` = tanggal acuan jatuh tempo (CURRENT_DATE database, sama dengan valuasi)."},
 		"GET /portfolios/:uuid/summary": {Name: "Ringkasan portofolio", Resp: dto.PortfolioSummaryResponse{},
 			Desc: "Data portofolio + valuasi terkini: nilai perolehan, nilai pasar (harga penutupan/NAV/harga obligasi terbaru; tanpa harga memakai harga trade terakhir), " +
 				"laba/rugi belum terealisasi (deposito dinilai pada pokok), laba/rugi realisasi, dan alokasi per kelas aset (Saham, Reksa Dana, Kripto, Obligasi, Deposito) dengan bobot %."},

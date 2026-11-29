@@ -122,7 +122,7 @@ var Modules = []struct{ Code, Label string }{
 var ResourceLabels = map[string]string{
 	"app_user": "pengguna", "role": "role", "role_action": "permission role", "action": "katalog permission",
 	"activity_log": "log aktivitas", "pii": "data pribadi", "file_object": "file", "configuration": "konfigurasi",
-	"finance_transaction": "jurnal", "document": "dokumen",
+	"finance_transaction": "jurnal", "document": "dokumen", "dashboard": "dashboard",
 }
 
 var tradeVerbs = map[string]string{"settle": "Settle", "cancel": "Batalkan", "reverse": "Balik"}
