@@ -131,3 +131,16 @@ func revalueInstrument(ctx context.Context, q *sqlc.Queries, assetClass string, 
 	}
 	return revaluePortfolios(ctx, q, append(ids, also...)...)
 }
+
+// revalueTradeInstrument revalues, after a trade of portfolioID settles or is
+// reversed, the holders of the instrument in the same client. Prices taken
+// from trades apply within one client only (migration 00139), so a trade
+// never changes the valuation of another client.
+func revalueTradeInstrument(ctx context.Context, q *sqlc.Queries, assetClass string, instrumentID, portfolioID int64) error {
+	ids, err := q.ClientPortfoliosHoldingInstrument(ctx, sqlc.ClientPortfoliosHoldingInstrumentParams{
+		AssetClass: assetClass, InstrumentID: instrumentID, PortfolioID: portfolioID})
+	if err != nil {
+		return database.MapError("client portfolios holding instrument", err)
+	}
+	return revaluePortfolios(ctx, q, append(ids, portfolioID)...)
+}

@@ -25,6 +25,15 @@ SELECT DISTINCT h.portfolio_id::bigint
 FROM portfolio_holding h
 WHERE h.asset_class = sqlc.arg('asset_class') AND h.instrument_id = sqlc.arg('instrument_id');
 
+-- name: ClientPortfoliosHoldingInstrument :many
+-- Pemegang instrumen di client yang sama dengan portofolio trade: harga dari trade
+-- hanya berlaku di dalam satu client (migrasi 00139).
+SELECT DISTINCT h.portfolio_id::bigint
+FROM portfolio_holding h
+JOIN portfolio p ON p.id = h.portfolio_id
+WHERE h.asset_class = sqlc.arg('asset_class') AND h.instrument_id = sqlc.arg('instrument_id')
+  AND p.client_id IS NOT DISTINCT FROM (SELECT tp.client_id FROM portfolio tp WHERE tp.id = sqlc.arg('portfolio_id'));
+
 -- name: RevaluePortfolio :exec
 -- Menyimpan valuasi terkini: nilai pasar posisi dan laba/rugi belum terealisasi
 -- portofolio (deposito dinilai pada pokok, tidak menambah laba/rugi). Hanya

@@ -273,8 +273,8 @@ func (s *TradeService) Settle(ctx context.Context, kind string, id uuid.UUID, ex
 				return database.MapError("realized p/l", err)
 			}
 		}
-		// Crypto's last price comes from settled trades, so every holder is revalued.
-		if err := revalueInstrument(ctx, q, k.assetClass, *t.InstrumentID, *t.PortfolioID); err != nil {
+		// Prices fall back to the last settled trade of the client, so its holders are revalued.
+		if err := revalueTradeInstrument(ctx, q, k.assetClass, *t.InstrumentID, *t.PortfolioID); err != nil {
 			return err
 		}
 		return s.audit.Record(ctx, audit.Entry{Action: kind + ".settle", Entity: kind, EntityUUID: id,
@@ -358,7 +358,7 @@ func (s *TradeService) Reverse(ctx context.Context, kind string, id uuid.UUID, e
 				}
 			}
 		}
-		if err := revalueInstrument(ctx, q, k.assetClass, *t.InstrumentID, *t.PortfolioID); err != nil {
+		if err := revalueTradeInstrument(ctx, q, k.assetClass, *t.InstrumentID, *t.PortfolioID); err != nil {
 			return err
 		}
 		return s.audit.Record(ctx, audit.Entry{Action: kind + ".reverse", Entity: kind, EntityUUID: id,

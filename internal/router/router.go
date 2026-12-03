@@ -88,21 +88,31 @@ func Describe() ([]auth.RouteInfo, []crud.ResourceDoc) {
 	return api.Routes(), docs
 }
 
-func build(d Deps) (*fiber.App, *auth.Router) {
-	cfg := d.Cfg
-	app := fiber.New(fiber.Config{
+// fiberConfig is the app configuration. Behind trusted proxies c.IP() must be
+// one address that the client cannot choose: it keys the rate limiters and is
+// stored in audit and refresh tokens. Without EnableIPValidation Fiber returns
+// the raw X-Forwarded-For value, which the client can vary per request; with
+// it, the chain is walked right to left past the trusted proxies.
+func fiberConfig(cfg config.Config, log *slog.Logger) fiber.Config {
+	return fiber.Config{
 		AppName:      "pfm-backend",
 		BodyLimit:    service.MaxUploadBytes + 1<<20,
 		ReadTimeout:  30 * time.Second,
 		WriteTimeout: 30 * time.Second,
 		IdleTimeout:  60 * time.Second,
-		ErrorHandler: httpx.ErrorHandler(d.Log),
+		ErrorHandler: httpx.ErrorHandler(log),
 		TrustProxy:   len(cfg.TrustedProxies) > 0,
 		TrustProxyConfig: fiber.TrustProxyConfig{
 			Proxies: cfg.TrustedProxies,
 		},
-		ProxyHeader: proxyHeader(cfg),
-	})
+		ProxyHeader:        proxyHeader(cfg),
+		EnableIPValidation: true,
+	}
+}
+
+func build(d Deps) (*fiber.App, *auth.Router) {
+	cfg := d.Cfg
+	app := fiber.New(fiberConfig(cfg, d.Log))
 
 	app.Use(recoverer.New(recoverer.Config{
 		PanicHandler: func(c fiber.Ctx, r any) error {

@@ -139,7 +139,9 @@ Data dipisah agar kebocoran satu kredensial, dump, atau celah SQL injection tida
   realisasi, alokasi per kelas aset dengan bobot %), `GET /portfolios/{uuid}/holdings?asset_class=` (semua posisi
   aktif dengan harga terakhir dan `position_path`). Dihitung langsung dari view `portfolio_holding`: harga saham =
   penutupan terakhir, reksa dana = NAV terakhir, obligasi = `bond_price` (% nominal), kripto = harga trade settled
-  terakhir; tanpa harga dipakai harga trade terakhir lalu harga rata-rata. Deposito aktif dinilai pada pokok.
+  terakhir; tanpa harga dipakai harga trade terakhir lalu harga rata-rata. Harga dari trade hanya diambil dari
+  portofolio client yang sama, dan tanggal trade saham/kripto tidak boleh di masa depan, sehingga satu client tidak
+  bisa menentukan harga pasar client lain. Deposito aktif dinilai pada pokok.
   Kolom tersimpan (`portfolio.unrealized_profit_loss`, `market_value` posisi) diperbarui otomatis saat harga
   (riwayat harga/NAV, harga obligasi) berubah dan saat trade di-settle/dibalik.
 

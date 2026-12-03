@@ -13,6 +13,42 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+const clientPortfoliosHoldingInstrument = `-- name: ClientPortfoliosHoldingInstrument :many
+SELECT DISTINCT h.portfolio_id::bigint
+FROM portfolio_holding h
+JOIN portfolio p ON p.id = h.portfolio_id
+WHERE h.asset_class = $1 AND h.instrument_id = $2
+  AND p.client_id IS NOT DISTINCT FROM (SELECT tp.client_id FROM portfolio tp WHERE tp.id = $3)
+`
+
+type ClientPortfoliosHoldingInstrumentParams struct {
+	AssetClass   string
+	InstrumentID int64
+	PortfolioID  int64
+}
+
+// Pemegang instrumen di client yang sama dengan portofolio trade: harga dari trade
+// hanya berlaku di dalam satu client (migrasi 00139).
+func (q *Queries) ClientPortfoliosHoldingInstrument(ctx context.Context, arg ClientPortfoliosHoldingInstrumentParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, clientPortfoliosHoldingInstrument, arg.AssetClass, arg.InstrumentID, arg.PortfolioID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var h_portfolio_id int64
+		if err := rows.Scan(&h_portfolio_id); err != nil {
+			return nil, err
+		}
+		items = append(items, h_portfolio_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPortfolioHoldings = `-- name: ListPortfolioHoldings :many
 
 SELECT h.asset_class, h.uuid, h.instrument_uuid, h.instrument_code, h.instrument_name, h.quantity, h.average_price,

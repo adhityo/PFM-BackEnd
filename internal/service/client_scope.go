@@ -30,6 +30,23 @@ func sameClient(ctx context.Context, d Deps, table, raw, field string, client *i
 	return nil
 }
 
+// samePortfolioClient requires the position row (stock_portfolio, bond_portfolio,
+// ...) referenced by an optional *_uuid field to sit in a portfolio of client.
+func samePortfolioClient(ctx context.Context, d Deps, table, raw, field string, client *int64, msg string) error {
+	id, err := database.RefID(ctx, d.TX, table, raw, field)
+	if err != nil || id == nil {
+		return err
+	}
+	owner, err := database.PortfolioClientOf(ctx, d.TX, table, *id)
+	if err != nil {
+		return err
+	}
+	if !sameID(owner, client) {
+		return apperr.Invalid(field, "same_client", msg)
+	}
+	return nil
+}
+
 // clientOf resolves a required *_uuid field of a client-owned table to its client.
 func clientOf(ctx context.Context, d Deps, table, raw, field string) (*int64, error) {
 	id, err := database.RefID(ctx, d.TX, table, raw, field)

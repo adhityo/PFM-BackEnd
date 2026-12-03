@@ -1278,7 +1278,7 @@ Kolom `action_query` **tidak** berisi SQL mentah; isinya route dan method.
 
 ## Lampiran A — Urutan Migrasi per Tabel
 
-138 file migrasi dalam 6 folder: `shared/` (1, fungsi bersama), `outbox/` (3), `core/` (118), `security/` (7), `log/` (3), dan `document/` (6). Isinya: 1 init, 120 tabel legacy, 2 tabel baru, migrasi pendukung M2–M5, outbox audit (00128), kolom `source` log (00129), metadata katalog permission (00130), antrean email (00131), waktu terbit kunci aktivasi (00132), view valuasi `portfolio_holding` (00133), isolasi data per client (00134–00136), serta dukungan M6 (00137–00138). Kolom "Bergantung pada" berisi tabel yang di-referensikan FK di database yang sama, dan nomornya selalu lebih kecil. Referensi ke database lain ditandai *(UUID, pfm_x)* dan tidak memakai FK.
+139 file migrasi dalam 6 folder: `shared/` (1, fungsi bersama), `outbox/` (3), `core/` (119), `security/` (7), `log/` (3), dan `document/` (6). Isinya: 1 init, 120 tabel legacy, 2 tabel baru, migrasi pendukung M2–M5, outbox audit (00128), kolom `source` log (00129), metadata katalog permission (00130), antrean email (00131), waktu terbit kunci aktivasi (00132), view valuasi `portfolio_holding` (00133), isolasi data per client (00134–00136), dukungan M6 (00137–00138), serta harga fallback kepemilikan per client (00139). Kolom "Bergantung pada" berisi tabel yang di-referensikan FK di database yang sama, dan nomornya selalu lebih kecil. Referensi ke database lain ditandai *(UUID, pfm_x)* dan tidak memakai FK.
 
 | No | File migrasi | Tabel | Modul | Bergantung pada |
 |---|---|---|---|---|
@@ -1420,6 +1420,7 @@ Kolom `action_query` **tidak** berisi SQL mentah; isinya route dan method.
 | 00136 | `log/00136_activity_log_client.sql` | kolom `activity_log.client_uuid` + index | audit | activity_log |
 | 00137 | `core/00137_workflow_support.sql` | `client_id` di `task` & `notification`, token unduh notifikasi, kolom proses sinkronisasi, `synchronized_data.synchronization_request_id` | workflow, integration | task, task_assignment, newsletter, notification, synchronization_request, synchronized_data, client |
 | 00138 | `document/00138_document_authorization.sql` | kolom `*_auth` → BOOLEAN, unik hak per role, `document.client_uuid` | document | document, document_authorization_table, document_category_authorization_table |
+| 00139 | `core/00139_holding_price_client_scope.sql` | view `portfolio_holding`: harga fallback dari trade settled terakhir hanya dari portofolio client yang sama | portfolio | portfolio, stock_trade, crypto_trade |
 
 
 ## Lampiran B — DDL PostgreSQL Lengkap

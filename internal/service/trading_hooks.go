@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"time"
 
 	"pfm-backend/internal/apperr"
 	"pfm-backend/internal/db/sqlc"
@@ -21,11 +22,29 @@ func requireDraft(status *int16) error {
 	return nil
 }
 
-func checkStockTrade(_ context.Context, _ Deps, _ *dto.StockTradeRequest, cur *sqlc.GetStockTradeByUUIDRow) error {
-	if cur == nil {
-		return nil
+// notFutureTrade rejects a trade dated after today. The last settled trade
+// prices stocks without a closing price and crypto (portfolio_holding), so a
+// far-future date would fix that price for good. One day of slack over UTC
+// covers zones ahead of it (WIB is UTC+7).
+func notFutureTrade(raw, field string) error {
+	d, err := time.Parse(time.DateOnly, raw)
+	if err != nil {
+		return nil // format errors come from the validator
 	}
-	return requireDraft(cur.StockTradeStatus)
+	today, _ := time.Parse(time.DateOnly, time.Now().UTC().Format(time.DateOnly))
+	if d.After(today.AddDate(0, 0, 1)) {
+		return apperr.Invalid(field, "not_future", "tanggal trade tidak boleh di masa depan")
+	}
+	return nil
+}
+
+func checkStockTrade(_ context.Context, _ Deps, req *dto.StockTradeRequest, cur *sqlc.GetStockTradeByUUIDRow) error {
+	if cur != nil {
+		if err := requireDraft(cur.StockTradeStatus); err != nil {
+			return err
+		}
+	}
+	return notFutureTrade(req.StockTradeDate, "stock_trade_date")
 }
 
 func checkStockTradeDelete(_ context.Context, _ Deps, cur *sqlc.GetStockTradeByUUIDRow) error {
@@ -75,6 +94,9 @@ func checkCryptoTrade(ctx context.Context, d Deps, req *dto.CryptoTradeRequest, 
 		if err := cryptoDraft(cur.Status); err != nil {
 			return err
 		}
+	}
+	if err := notFutureTrade(req.TradeDate, "trade_date"); err != nil {
+		return err
 	}
 	client, err := clientOf(ctx, d, "portfolio", req.PortfolioUUID, "portfolio_uuid")
 	if err != nil {
