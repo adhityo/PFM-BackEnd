@@ -20,6 +20,7 @@ make migrate-up               # migrasi ke pfm_core, pfm_security, pfm_log, pfm_
 make db-grants                # hak akses minimum per database
 make seed                     # katalog permission & 7 role (security) + konfigurasi & kode sistem (core)
 make seed-admin               # admin pertama dari ADMIN_USERNAME/EMAIL/PASSWORD
+make seed-demo                # (opsional, development) user demo per role, 2 client, data beli/jual
 make run                      # API (HTTP_ADDR di .env, default :8080); `go run ./cmd/api` juga membaca .env
 make dev                      # API dengan live reload (air) + worker (email & log audit); Ctrl+C menghentikan keduanya
 make worker                   # (terminal lain, user DB worker) kirim audit ke pfm_log + pembersihan
@@ -29,6 +30,32 @@ make worker                   # (terminal lain, user DB worker) kirim audit ke p
 curl -s localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
   -d '{"login":"admin","password":"<ADMIN_PASSWORD>"}'
 ```
+
+## Data demo untuk mencoba RBAC & trading
+
+`make seed-demo` (hanya `APP_ENV=development`/`test`; menolak di production) mengisi data lewat API asli
+in-process, jadi permission, scope client, maker-checker, jurnal, dan posisi terbentuk oleh logika yang sama dengan
+produksi. Aman dijalankan ulang: hanya menambah yang belum ada. Password semua user: `DEMO_PASSWORD`, default
+`Demo-Pfm-2026!`.
+
+| User | Role | Client | Untuk mencoba |
+|---|---|---|---|
+| `demo.admin` | ADMIN | — | semua akses |
+| `demo.fm` | FM | — | maker global: buat/ubah trade, portofolio, harga; **tidak** bisa settle (403) |
+| `demo.spv` | CSPV | — | checker: settle/cancel/reverse trade, approve/reverse cash settlement, log aktivitas |
+| `demo.client.a` | CLIENT-ADMIN | DEMO-A | buat trade & cash settlement hanya untuk client A; client B tidak terlihat (404) |
+| `demo.client.b` | CLIENT-ADMIN | DEMO-B | sama, untuk client B |
+| `demo.viewer.a` | CLIENT-MNG | DEMO-A | hanya baca data client A |
+| `demo.member` | MEMBER | — | role tanpa permission: endpoint bisnis 403 |
+
+Data: 8 akun keuangan `D-xxxx`, client `DEMO-A`/`DEMO-B` dengan portofolio `DEMO-A-EQ`/`DEMO-B-EQ` (mapping akun
+STOCK, MF-ASSET, CRYPTO), saham BBCA (dengan harga penutupan) dan TLKM (tanpa harga, dinilai dari trade terakhir),
+reksa dana `DEMO-RDS` (NAV), BTC, broker `DM`. Trade dibuat `demo.client.a`/`demo.client.b` dan di-settle `demo.spv`:
+A beli BBCA, TLKM, DEMO-RDS, BTC lalu jual sebagian BBCA (laba realisasi); B beli BBCA dan BTC. Tersisa untuk dicoba
+manual: **1 trade TLKM draft** (settle dengan `demo.spv`, coba juga dengan `demo.fm` → 403) dan **1 cash settlement
+draft** client A (approve dengan `demo.spv`; pembuatnya sendiri ditolak). Tanggal trade relatif terhadap hari
+dijalankan. Role yang sudah punya permission tidak diubah, dan data dengan kode yang sama (mis. saham BBCA) dipakai
+ulang, bukan diduplikasi.
 
 ## Perintah
 

@@ -51,7 +51,7 @@ dev: ## API dengan live reload (air) + worker (email & log audit) sekaligus; Ctr
 worker: ## Jalankan worker: kirim audit outbox ke pfm_log + pembersihan (pakai user DB worker)
 	$(GO) run ./cmd/worker
 
-.PHONY: migrate-up migrate-down migrate-status seed seed-admin
+.PHONY: migrate-up migrate-down migrate-status seed seed-admin seed-demo
 migrate-up: ## Terapkan migrasi ke keempat database
 	$(GO) run ./cmd/migrate up
 migrate-down: ## Rollback satu migrasi: make migrate-down db=core
@@ -63,6 +63,8 @@ seed: ## Sinkronkan katalog permission, role default, konfigurasi & kode sistem 
 	$(GO) run ./cmd/migrate seed
 seed-admin: ## Buat admin pertama (ADMIN_USERNAME, ADMIN_EMAIL, ADMIN_PASSWORD)
 	$(GO) run ./cmd/migrate seed-admin
+seed-demo: ## Development: user demo per role, 2 client, data beli/jual (password: DEMO_PASSWORD atau Demo-Pfm-2026!)
+	$(GO) run ./cmd/migrate seed-demo
 
 .PHONY: db-grants
 db-grants: ## Terapkan hak akses minimum ke 4 database setelah migrasi (PRD §7.1, §12.5)

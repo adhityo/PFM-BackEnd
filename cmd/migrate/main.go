@@ -6,6 +6,7 @@
 //	migrate -db all up                                     # scaffold union DB (SCAFFOLD_DATABASE_URL)
 //	migrate seed        # permission catalog & default roles (security), configuration (core)
 //	migrate seed-admin  # first ADMIN user from ADMIN_USERNAME/ADMIN_EMAIL/ADMIN_PASSWORD (security)
+//	migrate seed-demo   # development only: demo users per role, two clients, buy/sell trades (all databases)
 //
 // Without -db, up/status/version run on every database in order. Each
 // database uses MIGRATION_DATABASE_URL_<NAME> (or DATABASE_URL_<NAME>).
@@ -27,6 +28,7 @@ import (
 	"pfm-backend/internal/apperr"
 	"pfm-backend/internal/config"
 	"pfm-backend/internal/db"
+	"pfm-backend/internal/devseed"
 	"pfm-backend/internal/model"
 	"pfm-backend/internal/platform/auth"
 	"pfm-backend/internal/platform/database"
@@ -51,7 +53,7 @@ func run(args []string) error {
 	}
 	args = fl.Args()
 	if len(args) == 0 {
-		return errors.New("perintah: up | down | down-to <v> | status | version | reset | seed | seed-admin")
+		return errors.New("perintah: up | down | down-to <v> | status | version | reset | seed | seed-admin | seed-demo")
 	}
 	cfg, err := config.Load()
 	if err != nil {
@@ -69,6 +71,8 @@ func run(args []string) error {
 		return withPools(ctx, cfg, []string{db.Security}, func(tx map[string]*database.TxManager) error {
 			return seedAdmin(ctx, tx[db.Security])
 		})
+	case "seed-demo":
+		return seedDemo(ctx, cfg)
 	}
 
 	targets := db.Databases
@@ -211,6 +215,22 @@ func seed(ctx context.Context, sec, core *database.TxManager) error {
 	}
 	fmt.Printf("seed OK: %d permission, %d role, %d kode sistem baru\n", len(catalog), len(service.DefaultRoles), codes)
 	return nil
+}
+
+// seedDemo runs internal/devseed over the four databases (migration DSNs).
+func seedDemo(ctx context.Context, cfg config.Config) error {
+	dsn := map[string]string{}
+	for _, name := range db.Databases {
+		if dsn[name] = cfg.MigrationURL(name); dsn[name] == "" {
+			return fmt.Errorf("MIGRATION_DATABASE_URL_%s atau DATABASE_URL_%s wajib diisi", upper(name), upper(name))
+		}
+	}
+	pools, err := database.OpenPools(ctx, dsn, 4)
+	if err != nil {
+		return err
+	}
+	defer pools.Close()
+	return devseed.Run(ctx, cfg, pools, devseed.Options{Password: os.Getenv("DEMO_PASSWORD"), Out: os.Stdout})
 }
 
 func seedAdmin(ctx context.Context, tx *database.TxManager) error {
